@@ -130,7 +130,7 @@ const PriceItem = ({ item }) => {
   // Animasyonlu arka plan rengi
   const backgroundColor = flashAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['#ffffff', 'rgba(247, 222, 0, 0.25)'] // Beyaz → Hafif sarı
+    outputRange: ['#ffffff', 'rgba(243, 186, 28, 0.25)'] // Beyaz → Hafif sarı
   });
 
   // Saat bilgisini formatla - son güncelleme zamanı
@@ -209,6 +209,14 @@ const PriceList = ({ data, topRates, showHeader = true, navigation }) => {
         contentContainerStyle={{ paddingBottom: 60 + insets.bottom + 10 }}
         showsVerticalScrollIndicator={false}
         style={styles.listContainer}
+        ListFooterComponent={
+          <View style={styles.disclaimerContainer}>
+            <FontAwesome5 name="info-circle" size={12} color="#9ca3af" />
+            <Text style={styles.disclaimerText}>
+              Fiyatlar bilgi amaçlıdır, yatırım tavsiyesi niteliği taşımaz.
+            </Text>
+          </View>
+        }
       />
     </View>
   );
@@ -234,7 +242,7 @@ const styles = StyleSheet.create({
   listHeaderText: {
     color: '#666666',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '900',
   },
   headerName: {
     flex: 1,
@@ -291,9 +299,9 @@ const styles = StyleSheet.create({
   productName: {
     color: '#1A1A1A',
     fontSize: 17,
-    fontWeight: '400',
+    fontWeight: '900',
     lineHeight: 21,
-    fontFamily: 'Roboto_400Regular',
+    fontFamily: 'Roboto_700Bold',
   },
   updateTime: {
     color: '#9ca3af',
@@ -304,14 +312,14 @@ const styles = StyleSheet.create({
   priceVal: {
     color: '#1A1A1A',
     fontSize: 18,
-    fontWeight: '400',
-    fontFamily: 'Roboto_400Regular',
+    fontWeight: '900',
+    fontFamily: 'Roboto_700Bold',
   },
   priceValBold: {
     color: '#1A1A1A',
     fontSize: 18,
-    fontWeight: '400',
-    fontFamily: 'Roboto_400Regular',
+    fontWeight: '900',
+    fontFamily: 'Roboto_700Bold',
   },
   changeRow: {
     flexDirection: 'row',
@@ -329,6 +337,19 @@ const styles = StyleSheet.create({
   },
   itemPressed: {
     backgroundColor: '#f3f4f6',
+  },
+  disclaimerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    gap: 6,
+  },
+  disclaimerText: {
+    fontSize: 11,
+    color: '#9ca3af',
+    fontWeight: '500',
   },
 });
 
