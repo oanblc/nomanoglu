@@ -13,6 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { palette, gradient } from '../../theme/colors';
 import { API_URL } from '../config';
+import MasakResultModal from '../components/MasakResultModal';
 
 const EMPLOYEE_TOKEN_KEY = '@employee_token';
 
@@ -40,6 +41,9 @@ const KYCFormScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(false);
   const [showBranchPicker, setShowBranchPicker] = useState(false);
+  // MASAK sonuç modalı
+  const [masakResult, setMasakResult] = useState(null); // { matched, status, score, matches[] }
+  const [masakSource, setMasakSource] = useState('check'); // 'check' | 'submit'
 
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -265,13 +269,14 @@ const KYCFormScreen = ({ navigation }) => {
           [{ text: 'Tamam', onPress: () => resetForm() }]
         );
       } else if (response.status === 403 && data.blocked) {
-        // MASAK yaptırım eşleşmesi — işlem engellendi. Form sıfırlanmaz.
-        Alert.alert(
-          '⛔ İşlem Engellendi',
-          (data.message || 'MASAK yaptırım listesinde olası eşleşme bulundu.') +
-            '\n\nBu işlem kayda alındı. Lütfen yöneticinize danışın.',
-          [{ text: 'Anladım' }]
-        );
+        // MASAK yaptırım eşleşmesi — işlem engellendi. Form sıfırlanmaz, modal açılır.
+        setMasakSource('submit');
+        setMasakResult({
+          matched: true,
+          status: 'blocked',
+          score: data.matches?.[0]?.score,
+          matches: data.matches || []
+        });
       } else if (response.status === 401) {
         await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
         navigation.replace('EmployeeLogin');
@@ -315,13 +320,21 @@ const KYCFormScreen = ({ navigation }) => {
         return;
       }
       if (data.success && data.matched) {
-        Alert.alert(
-          '⛔ Olası MASAK Eşleşmesi',
-          `Bu kişi yaptırım listesinde olası eşleşme verdi (skor: ${data.score}). İşlem gönderilse de engellenecektir.`,
-          [{ text: 'Anladım' }]
-        );
+        setMasakSource('check');
+        setMasakResult({
+          matched: true,
+          status: 'blocked',
+          score: data.score,
+          matches: data.matches || []
+        });
       } else if (data.success) {
-        Alert.alert('✓ Temiz', 'MASAK yaptırım listesinde eşleşme bulunamadı.', [{ text: 'Tamam' }]);
+        setMasakSource('check');
+        setMasakResult({
+          matched: false,
+          status: 'cleared',
+          score: 0,
+          matches: []
+        });
       } else {
         Alert.alert('Hata', data.message || 'Sorgu yapılamadı');
       }
@@ -755,6 +768,16 @@ const KYCFormScreen = ({ navigation }) => {
           </CameraView>
         </View>
       </Modal>
+
+      {/* MASAK Sonuç Modalı (ön sorgu + bloke yanıtı) */}
+      <MasakResultModal
+        visible={!!masakResult}
+        result={masakResult}
+        source={masakSource}
+        queriedFullName={fullName}
+        queriedIdentity={identityNumber}
+        onClose={() => setMasakResult(null)}
+      />
 
     </View>
   );
