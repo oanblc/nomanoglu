@@ -38,6 +38,7 @@ const KYCFormScreen = ({ navigation }) => {
   // UI state
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [showBranchPicker, setShowBranchPicker] = useState(false);
 
   // Camera state
@@ -263,19 +264,71 @@ const KYCFormScreen = ({ navigation }) => {
           'Müşteri tanı formu başarıyla gönderildi',
           [{ text: 'Tamam', onPress: () => resetForm() }]
         );
+      } else if (response.status === 403 && data.blocked) {
+        // MASAK yaptırım eşleşmesi — işlem engellendi. Form sıfırlanmaz.
+        Alert.alert(
+          '⛔ İşlem Engellendi',
+          (data.message || 'MASAK yaptırım listesinde olası eşleşme bulundu.') +
+            '\n\nBu işlem kayda alındı. Lütfen yöneticinize danışın.',
+          [{ text: 'Anladım' }]
+        );
+      } else if (response.status === 401) {
+        await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
+        navigation.replace('EmployeeLogin');
       } else {
-        if (response.status === 401) {
-          await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
-          navigation.replace('EmployeeLogin');
-        } else {
-          Alert.alert('Hata', data.message || 'Form gönderilemedi');
-        }
+        Alert.alert('Hata', data.message || 'Form gönderilemedi');
       }
     } catch (error) {
       console.error('Form gönderme hatası:', error);
       Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // MASAK ön sorgusu: işlem oluşturmadan ad/TCKN'yi yaptırım listesine karşı kontrol et
+  const handleMasakCheck = async () => {
+    if (!fullName.trim() && (!identityNumber.trim() || identityNumber.length !== 11)) {
+      Alert.alert('Eksik Bilgi', 'Sorgu için isim veya 11 haneli TC/Vergi No girin');
+      return;
+    }
+    setChecking(true);
+    try {
+      const token = await getEmployeeToken();
+      if (!token) {
+        Alert.alert('Oturum Süresi Doldu', 'Lütfen tekrar giriş yapın');
+        navigation.replace('EmployeeLogin');
+        return;
+      }
+      const response = await fetch(`${API_URL}/api/masak/check`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ fullName: fullName.trim(), identityNumber: identityNumber.trim() })
+      });
+      const data = await response.json();
+      if (response.status === 401) {
+        await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
+        navigation.replace('EmployeeLogin');
+        return;
+      }
+      if (data.success && data.matched) {
+        Alert.alert(
+          '⛔ Olası MASAK Eşleşmesi',
+          `Bu kişi yaptırım listesinde olası eşleşme verdi (skor: ${data.score}). İşlem gönderilse de engellenecektir.`,
+          [{ text: 'Anladım' }]
+        );
+      } else if (data.success) {
+        Alert.alert('✓ Temiz', 'MASAK yaptırım listesinde eşleşme bulunamadı.', [{ text: 'Tamam' }]);
+      } else {
+        Alert.alert('Hata', data.message || 'Sorgu yapılamadı');
+      }
+    } catch (error) {
+      Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -558,6 +611,22 @@ const KYCFormScreen = ({ navigation }) => {
               <Text style={styles.checkboxLabel}>KVKK metnini okudum, anladım ve kabul ediyorum.</Text>
             </TouchableOpacity>
           </View>
+
+          {/* MASAK Ön Sorgu Butonu */}
+          <TouchableOpacity
+            style={[styles.masakButton, checking && styles.submitButtonDisabled]}
+            onPress={handleMasakCheck}
+            disabled={checking || loading}
+          >
+            {checking ? (
+              <ActivityIndicator size="small" color="#B91C1C" />
+            ) : (
+              <>
+                <FontAwesome5 name="shield-alt" size={15} color="#B91C1C" style={{ marginRight: 8 }} />
+                <Text style={styles.masakButtonText}>MASAK Sorgula</Text>
+              </>
+            )}
+          </TouchableOpacity>
 
           {/* Gönder Butonu */}
           <TouchableOpacity
@@ -978,6 +1047,23 @@ const styles = StyleSheet.create({
   submitButtonText: {
     color: '#1A1A1A',
     fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 0.5
+  },
+  masakButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1.5,
+    borderColor: '#FCA5A5',
+    borderRadius: 25,
+    paddingVertical: 14,
+    marginTop: 8
+  },
+  masakButtonText: {
+    color: '#B91C1C',
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.5
   },
