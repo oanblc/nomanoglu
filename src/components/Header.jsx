@@ -11,7 +11,8 @@ import { typography } from '../../theme/fonts';
 import { getUnreadNotificationCount } from '../services/NotificationService';
 
 const { width } = Dimensions.get('window');
-const DRAWER_WIDTH = width * 0.75;
+// Tablette ekranın %75'i aşırı geniş → 360px cap. Telefonda davranış değişmez.
+const DRAWER_WIDTH = Math.min(width * 0.75, 360);
 
 // Satış/Alış fiyat farkı yüzdesini hesapla
 const calculateSpreadPercent = (buying, selling) => {

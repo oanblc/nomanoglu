@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useState, useEffect, useCallback } from 'react';
+import { Platform, Dimensions } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { PaperProvider, MD3LightTheme } from 'react-native-paper';
@@ -7,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFonts, Roboto_400Regular, Roboto_500Medium, Roboto_700Bold } from '@expo-google-fonts/roboto';
 import * as ExpoSplashScreen from 'expo-splash-screen';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/components/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -58,6 +60,17 @@ export default function App() {
       await ExpoSplashScreen.hideAsync();
     }
   }, [fontsLoaded]);
+
+  // Cihaz tipine göre yön kilidi (sadece telefon dikeye sabit; tablet her yöne açık)
+  useEffect(() => {
+    const { width, height } = Dimensions.get('window');
+    const isTablet = Platform.isPad === true || Math.min(width, height) >= 600;
+    if (!isTablet) {
+      // expo-screen-orientation .lockAsync iOS'ta JS yön kilidini sürdürür;
+      // app.json "orientation: default" + bu kilit = telefonda dikey kalır.
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    }
+  }, []);
 
   // Onboarding durumunu kontrol et
   useEffect(() => {

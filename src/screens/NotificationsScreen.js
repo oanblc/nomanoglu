@@ -8,6 +8,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
+import ResponsiveContainer from '../components/ResponsiveContainer';
+import HeroLogo from '../components/HeroLogo';
 
 const NOTIFICATIONS_KEY = '@notifications';
 
@@ -203,11 +205,7 @@ const NotificationsScreen = ({ navigation }) => {
           </TouchableOpacity>
 
           <View style={styles.logoContainer}>
-            <Image
-              source={require('../../assets/logo.png')}
-              style={styles.headerLogoImage}
-              resizeMode="contain"
-            />
+            <HeroLogo style={styles.headerLogoImage} />
           </View>
 
           {notifications.length > 0 ? (
@@ -221,6 +219,7 @@ const NotificationsScreen = ({ navigation }) => {
 
       </LinearGradient>
 
+      <ResponsiveContainer maxWidth={720}>
       {/* Title Bar */}
       <View style={styles.titleBar}>
         <Text style={styles.screenTitle}>Bildirimler</Text>
@@ -242,6 +241,7 @@ const NotificationsScreen = ({ navigation }) => {
           notifications.length === 0 && styles.listContentEmpty
         ]}
       />
+      </ResponsiveContainer>
 
       {/* Bottom Tab Bar */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>

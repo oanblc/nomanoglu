@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { requestNotificationPermission } from '../services/NotificationService';
+import ResponsiveContainer from '../components/ResponsiveContainer';
 
 const { width, height } = Dimensions.get('window');
 
@@ -172,16 +173,18 @@ const OnboardingScreen = ({ navigation, onComplete }) => {
 
     return (
       <View style={styles.slide}>
-        <Animated.View style={[styles.iconContainer, { transform: [{ scale }], opacity }]}>
-          <View style={[styles.iconCircle, { backgroundColor: item.color + '20' }]}>
-            <FontAwesome5 name={item.icon} size={60} color={item.color} />
-          </View>
-        </Animated.View>
+        <ResponsiveContainer maxWidth={560}>
+          <Animated.View style={[styles.iconContainer, { transform: [{ scale }], opacity }]}>
+            <View style={[styles.iconCircle, { backgroundColor: item.color + '20' }]}>
+              <FontAwesome5 name={item.icon} size={60} color={item.color} />
+            </View>
+          </Animated.View>
 
-        <Animated.View style={{ opacity }}>
-          <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.description}>{item.description}</Text>
-        </Animated.View>
+          <Animated.View style={{ opacity }}>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.description}>{item.description}</Text>
+          </Animated.View>
+        </ResponsiveContainer>
       </View>
     );
   };

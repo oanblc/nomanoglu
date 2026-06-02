@@ -9,6 +9,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
+import ResponsiveContainer from '../components/ResponsiveContainer';
+import HeroLogo from '../components/HeroLogo';
+import { useResponsive } from '../hooks/useResponsive';
 import { useWebSocket } from '../hooks/useWebSocket';
 
 const FAVORITES_KEY = '@favorites';
@@ -93,6 +96,7 @@ const FavoriteItem = ({ item, onRemove }) => {
 
 const FavoritesScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
   const sidebarRef = useRef(null);
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [favorites, setFavorites] = useState([]);
@@ -221,11 +225,7 @@ const FavoritesScreen = ({ navigation }) => {
           </TouchableOpacity>
 
           <View style={styles.logoContainer}>
-            <Image
-              source={require('../../assets/logo.png')}
-              style={styles.headerLogoImage}
-              resizeMode="contain"
-            />
+            <HeroLogo style={styles.headerLogoImage} />
           </View>
 
           <TouchableOpacity style={styles.iconButton} onPress={() => setAddModalVisible(true)}>
@@ -235,6 +235,7 @@ const FavoritesScreen = ({ navigation }) => {
 
       </LinearGradient>
 
+      <ResponsiveContainer maxWidth={720}>
       {/* Favorites List */}
       <FlatList
         data={favoritesWithPrices}
@@ -246,6 +247,7 @@ const FavoritesScreen = ({ navigation }) => {
           { padding: 16 }
         ]}
       />
+      </ResponsiveContainer>
 
       {/* Bottom Tab Bar - Same as other screens */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
@@ -281,7 +283,7 @@ const FavoritesScreen = ({ navigation }) => {
         onRequestClose={() => setAddModalVisible(false)}
       >
         <View style={styles.addModalContainer}>
-          <View style={[styles.addModalContent, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }]}>
+          <View style={[styles.addModalContent, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }, isTablet && { maxWidth: 500, width: '100%', alignSelf: 'center', borderRadius: 20 }]}>
             <View style={styles.addModalHeader}>
               <Text style={styles.addModalTitle}>Favorilere Ekle</Text>
               <TouchableOpacity onPress={() => {

@@ -6,7 +6,8 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
-const DRAWER_WIDTH = width * 0.75;
+// Tablette ekranın %75'i aşırı geniş → 360px cap. Telefonda (max ~414×0.75=311) hiç dokunmaz.
+const DRAWER_WIDTH = Math.min(width * 0.75, 360);
 
 const Sidebar = forwardRef(({ navigation }, ref) => {
   const insets = useSafeAreaInsets();

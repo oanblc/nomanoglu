@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Modal, ScrollView, TouchableOpacity, Dimensions
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useResponsive } from '../hooks/useResponsive';
 import { LIST_LABELS, UNKNOWN_LIST_LABEL, REASON_LABELS } from '../constants/masakLists';
 
 const { height: SCREEN_H } = Dimensions.get('window');
@@ -16,6 +17,7 @@ const { height: SCREEN_H } = Dimensions.get('window');
 //   onClose: () => void
 const MasakResultModal = ({ visible, result, source = 'check', queriedFullName = '', queriedIdentity = '', onClose }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
 
   if (!result) return null;
 
@@ -34,7 +36,7 @@ const MasakResultModal = ({ visible, result, source = 'check', queriedFullName =
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.card, { maxHeight: SCREEN_H * 0.85, marginBottom: insets.bottom + 16, marginTop: insets.top + 16 }]}>
+        <View style={[styles.card, { maxHeight: SCREEN_H * 0.85, marginBottom: insets.bottom + 16, marginTop: insets.top + 16 }, isTablet && { maxWidth: 520, width: '100%', alignSelf: 'center' }]}>
           {/* Header */}
           <LinearGradient colors={header.gradient} style={styles.header}>
             <FontAwesome5 name={header.icon} size={28} color="#fff" />

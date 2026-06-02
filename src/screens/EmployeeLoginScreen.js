@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { API_URL } from '../config';
+import ResponsiveContainer from '../components/ResponsiveContainer';
+import HeroLogo from '../components/HeroLogo';
 
 const EMPLOYEE_TOKEN_KEY = '@employee_token';
 
@@ -87,16 +89,13 @@ const EmployeeLoginScreen = ({ navigation }) => {
             <FontAwesome5 name="arrow-left" size={20} color={palette.headerText} />
           </TouchableOpacity>
           <View style={styles.logoContainer}>
-            <Image
-              source={require('../../assets/logo.png')}
-              style={styles.headerLogoImage}
-              resizeMode="contain"
-            />
+            <HeroLogo style={styles.headerLogoImage} />
           </View>
           <View style={{ width: 32 }} />
         </View>
       </LinearGradient>
 
+      <ResponsiveContainer maxWidth={480}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.content}
@@ -136,6 +135,7 @@ const EmployeeLoginScreen = ({ navigation }) => {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+      </ResponsiveContainer>
     </View>
   );
 };

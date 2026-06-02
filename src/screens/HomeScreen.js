@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { View, StyleSheet, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PriceList from '../components/PriceList';
+import ResponsiveContainer from '../components/ResponsiveContainer';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { palette } from '../../theme/colors';
 
@@ -94,7 +95,9 @@ const HomeScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={palette.headerGradientStart} />
-      <PriceList data={displayData} topRates={topRates} navigation={navigation} />
+      <ResponsiveContainer maxWidth={720}>
+        <PriceList data={displayData} topRates={topRates} navigation={navigation} />
+      </ResponsiveContainer>
     </View>
   );
 };

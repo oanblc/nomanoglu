@@ -9,6 +9,9 @@ dist/
 web-build/
 expo-env.d.ts
 
+# Stale Next.js build artifacts (bu mobil repo; Next.js değil — kazara üretiliyor)
+.next/
+
 # Native
 .kotlin/
 *.orig.*

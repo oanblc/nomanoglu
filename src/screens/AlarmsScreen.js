@@ -10,6 +10,9 @@ import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import { sendTestNotification } from '../services/NotificationService';
 import Sidebar from '../components/Sidebar';
+import ResponsiveContainer from '../components/ResponsiveContainer';
+import HeroLogo from '../components/HeroLogo';
+import { useResponsive } from '../hooks/useResponsive';
 import { useWebSocket } from '../hooks/useWebSocket';
 
 const ALARMS_KEY = '@alarms';
@@ -25,6 +28,7 @@ const formatPrice = (value) => {
 
 const AlarmsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
   const sidebarRef = useRef(null);
   const [alarms, setAlarms] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
@@ -187,11 +191,7 @@ const AlarmsScreen = ({ navigation }) => {
           </TouchableOpacity>
 
           <View style={styles.logoContainer}>
-            <Image
-              source={require('../../assets/logo.png')}
-              style={styles.headerLogoImage}
-              resizeMode="contain"
-            />
+            <HeroLogo style={styles.headerLogoImage} />
           </View>
 
           <TouchableOpacity style={styles.iconButton} onPress={() => setModalVisible(true)}>
@@ -201,6 +201,7 @@ const AlarmsScreen = ({ navigation }) => {
 
       </LinearGradient>
 
+      <ResponsiveContainer maxWidth={720}>
       {alarms.length === 0 ? (
         <View style={styles.emptyWrapper}>
           {renderEmpty()}
@@ -275,6 +276,7 @@ const AlarmsScreen = ({ navigation }) => {
           contentContainerStyle={{ padding: 16 }}
         />
       )}
+      </ResponsiveContainer>
 
       {/* Bottom Tab Bar */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
@@ -310,7 +312,7 @@ const AlarmsScreen = ({ navigation }) => {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.createModalContainer}>
-          <View style={[styles.createModalContent, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }]}>
+          <View style={[styles.createModalContent, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }, isTablet && { maxWidth: 540, width: '100%', alignSelf: 'center', borderRadius: 20 }]}>
             <View style={styles.createModalHeader}>
               <Text style={styles.createModalTitle}>Alarm Oluştur</Text>
               <TouchableOpacity onPress={() => {

@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
+import ResponsiveContainer from '../components/ResponsiveContainer';
+import HeroLogo from '../components/HeroLogo';
 import { API_URL } from '../config';
 
 const ContactScreen = ({ navigation }) => {
@@ -165,11 +167,7 @@ const ContactScreen = ({ navigation }) => {
           </TouchableOpacity>
 
           <View style={styles.logoContainer}>
-            <Image
-              source={require('../../assets/logo.png')}
-              style={styles.headerLogoImage}
-              resizeMode="contain"
-            />
+            <HeroLogo style={styles.headerLogoImage} />
           </View>
 
           <View style={{ width: 32 }} />
@@ -177,6 +175,7 @@ const ContactScreen = ({ navigation }) => {
 
       </LinearGradient>
 
+      <ResponsiveContainer maxWidth={720}>
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={palette.headerGradientStart} />
@@ -413,6 +412,7 @@ const ContactScreen = ({ navigation }) => {
           )}
         </ScrollView>
       )}
+      </ResponsiveContainer>
 
       {/* Bottom Tab Bar */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>

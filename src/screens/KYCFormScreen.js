@@ -14,11 +14,14 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { palette, gradient } from '../../theme/colors';
 import { API_URL } from '../config';
 import MasakResultModal from '../components/MasakResultModal';
+import ResponsiveContainer from '../components/ResponsiveContainer';
+import { useResponsive } from '../hooks/useResponsive';
 
 const EMPLOYEE_TOKEN_KEY = '@employee_token';
 
 const KYCFormScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
   // Form state
   const [fullName, setFullName] = useState('');
   const [identityNumber, setIdentityNumber] = useState('');
@@ -401,6 +404,7 @@ const KYCFormScreen = ({ navigation }) => {
         </View>
       </LinearGradient>
 
+      <ResponsiveContainer maxWidth={640}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, paddingBottom: insets.bottom }}
@@ -659,11 +663,12 @@ const KYCFormScreen = ({ navigation }) => {
 
         </ScrollView>
       </KeyboardAvoidingView>
+      </ResponsiveContainer>
 
       {/* Şube Seçici Modal */}
       <Modal visible={showBranchPicker} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, isTablet && { maxWidth: 500, width: '100%', alignSelf: 'center', borderRadius: 16, marginVertical: 40 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Şube Seçin</Text>
               <TouchableOpacity onPress={() => setShowBranchPicker(false)}>

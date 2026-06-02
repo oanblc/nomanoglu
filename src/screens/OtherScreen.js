@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import ResponsiveContainer from '../components/ResponsiveContainer';
 
 const OtherScreen = () => {
   const openWhatsApp = () => {
@@ -15,6 +16,7 @@ const OtherScreen = () => {
   };
 
   return (
+    <ResponsiveContainer maxWidth={600}>
     <ScrollView style={styles.container}>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>📞 İletişim</Text>
@@ -94,6 +96,7 @@ const OtherScreen = () => {
         <Text style={styles.footerSubtext}>© 2024 Tüm hakları saklıdır</Text>
       </View>
     </ScrollView>
+    </ResponsiveContainer>
   );
 };
 
