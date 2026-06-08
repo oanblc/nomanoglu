@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
-import { sendTestNotification } from '../services/NotificationService';
 import Sidebar from '../components/Sidebar';
 import { useWebSocket } from '../hooks/useWebSocket';
 
@@ -140,19 +139,6 @@ const AlarmsScreen = ({ navigation }) => {
     Linking.openURL('https://www.nomanoglu.com.tr/');
   };
 
-  const handleTestNotification = async () => {
-    try {
-      await sendTestNotification();
-      Alert.alert(
-        'Test Bildirimi Gönderildi',
-        'Bildirim panelini kontrol edin!',
-        [{ text: 'Tamam' }]
-      );
-    } catch (error) {
-      Alert.alert('Hata', 'Bildirim gönderilemedi. Lütfen bildirim izinlerini kontrol edin.');
-    }
-  };
-
   const renderEmpty = () => (
     <View style={styles.empty}>
       <FontAwesome5 name="bell-slash" size={80} color="#e0e0e0" />
@@ -161,11 +147,6 @@ const AlarmsScreen = ({ navigation }) => {
 
       <TouchableOpacity style={styles.createButton} onPress={() => setModalVisible(true)}>
         <Text style={styles.createButtonText}>ALARM OLUŞTUR</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.testButton} onPress={handleTestNotification}>
-        <FontAwesome5 name="bell" size={16} color={palette.headerGradientStart} />
-        <Text style={styles.testButtonText}>Test Bildirimi Gönder</Text>
       </TouchableOpacity>
     </View>
   );
@@ -594,24 +575,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.5,
   },
-  testButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: palette.headerGradientStart,
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 25,
-    marginTop: 15,
-    gap: 8,
-  },
-  testButtonText: {
-    color: palette.headerGradientStart,
-    fontSize: 14,
-    fontWeight: '600',
-  },
   bottomTabBar: {
     flexDirection: 'row',
     backgroundColor: '#f9fafb',
@@ -646,7 +609,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
     borderWidth: 1,
-    borderColor: 'rgba(247, 222, 0, 0.12)',
+    borderColor: 'rgba(243, 186, 28, 0.12)',
   },
   alarmCardInactive: {
     backgroundColor: '#f5f5f5',

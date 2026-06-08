@@ -3,12 +3,13 @@ import { View, StyleSheet, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PriceList from '../components/PriceList';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useResponsive } from '../hooks/useResponsive';
 import { palette } from '../../theme/colors';
 
 const FAVORITES_KEY = '@favorites';
 
-// Varsayılan slider ürünleri (favori yoksa gösterilecek)
-const DEFAULT_SLIDER_CODES = ['HAS ALTIN', 'ÇEYREK ALTIN', 'YARIM ALTIN'];
+// Favori yoksa gösterilecek varsayılan ürün sayısı (listenin ilk N'i)
+const DEFAULT_SLIDER_COUNT = 3;
 
 
 // Initial placeholder - Backend'den yüklenecek
@@ -16,6 +17,7 @@ const INITIAL_DATA = [];
 
 const HomeScreen = ({ navigation }) => {
   const { prices, isConnected } = useWebSocket();
+  const { isTablet } = useResponsive();
   const [favorites, setFavorites] = useState([]);
 
   // Favorileri yükle
@@ -58,38 +60,34 @@ const HomeScreen = ({ navigation }) => {
     });
   }, [prices]);
 
-  // Top rates for Hero section - Favoriler veya varsayılan ürünler
+  // Top rates for Hero section - Favoriler veya listenin ilk N fiyatı
   const topRates = useMemo(() => {
     if (!prices || prices.length === 0) return [];
 
-    // Hangi kodları göstereceğimizi belirle
-    let codesToShow;
+    // Favori varsa onları (fiyat listesinde bularak) göster
+    let source = [];
     if (favorites.length > 0) {
-      // Favoriler varsa tüm favorileri göster
-      codesToShow = favorites.map(f => f.code);
-    } else {
-      // Favori yoksa varsayılan ürünleri göster (Has, Çeyrek, Yarım)
-      codesToShow = DEFAULT_SLIDER_CODES;
+      source = favorites
+        .map(f => prices.find(price => price.code === f.code))
+        .filter(Boolean);
     }
 
-    // Seçilen kodlara göre fiyatları bul ve formatla
-    return codesToShow
-      .map(code => {
-        const p = prices.find(price => price.code === code);
-        if (!p) return null;
+    // Favori yok VEYA hiçbiri eşleşmedi → listenin ilk N fiyatına dön
+    // (tablette geniş şeridi doldurmak için daha fazla göster)
+    if (source.length === 0) {
+      source = prices.slice(0, isTablet ? 6 : DEFAULT_SLIDER_COUNT);
+    }
 
-        return {
-          symbol: p.code,
-          name: p.name || p.code,
-          buying: p.buying,
-          selling: p.selling,
-          price: p.selling,
-          percent: `%${p.changePercent || '0.00'}`,
-          isPositive: p.isPositive
-        };
-      })
-      .filter(Boolean); // null değerleri filtrele
-  }, [prices, favorites]);
+    return source.map(p => ({
+      symbol: p.code,
+      name: p.name || p.code,
+      buying: p.buying,
+      selling: p.selling,
+      price: p.selling,
+      percent: `%${p.changePercent || '0.00'}`,
+      isPositive: p.isPositive
+    }));
+  }, [prices, favorites, isTablet]);
 
   return (
     <View style={styles.container}>

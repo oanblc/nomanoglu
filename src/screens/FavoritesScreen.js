@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
     borderWidth: 1,
-    borderColor: 'rgba(247, 222, 0, 0.12)',
+    borderColor: 'rgba(243, 186, 28, 0.12)',
   },
   favoriteCardContent: {
     flexDirection: 'row',

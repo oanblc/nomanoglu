@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginTop: 4,
     borderWidth: 1,
-    borderColor: 'rgba(247, 222, 0, 0.3)',
+    borderColor: 'rgba(243, 186, 28, 0.3)',
   },
   workingHoursInfo: {
     marginLeft: 12,

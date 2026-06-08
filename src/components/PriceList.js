@@ -1,27 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, SectionList, Pressable, Animated } from 'react-native';
+import { View, Text, StyleSheet, SectionList, ScrollView, Pressable, Animated } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Header from './Header'; // Import the Blue Header
+import { useResponsive } from '../hooks/useResponsive';
 
-const ListHeader = () => (
-  <View style={styles.listHeader}>
-    <View style={styles.headerName}>
-      <Text style={styles.listHeaderText}>Birim</Text>
+// Tablette içeriği rahat genişlikte ortalamak için
+const TABLET_MAX_WIDTH = 780;
+
+const ListHeader = ({ isTablet, isLandscape }) => {
+  const hSize = isTablet ? { fontSize: 13 } : null;
+  const padTablet = isLandscape ? styles.rowPadTablet : styles.rowPadTabletPortrait;
+  return (
+    <View style={[styles.listHeader, isTablet && padTablet]}>
+      <View style={[styles.headerName, isTablet && styles.colNameTablet]}>
+        <Text style={[styles.listHeaderText, hSize]}>Birim</Text>
+      </View>
+      <View style={isTablet ? styles.colTimeTablet : styles.headerTime}>
+        <Text style={[styles.listHeaderText, hSize]}></Text>
+      </View>
+      <View style={isTablet ? styles.colMidTablet : styles.headerMid}>
+        <Text style={[styles.listHeaderText, hSize]}>Alış</Text>
+      </View>
+      <View style={isTablet ? styles.colRightTablet : styles.headerRight}>
+        <Text style={[styles.listHeaderText, hSize, { textAlign: 'right' }]}>Satış</Text>
+      </View>
     </View>
-    <View style={styles.headerTime}>
-      <Text style={styles.listHeaderText}></Text>
-    </View>
-    <View style={styles.headerMid}>
-      <Text style={styles.listHeaderText}>Alış</Text>
-    </View>
-    <View style={styles.headerRight}>
-      <Text style={[styles.listHeaderText, { textAlign: 'right' }]}>Satış</Text>
-    </View>
-  </View>
-);
+  );
+};
 
 // Yüzdeye göre renk seçimi
 const getPercentColor = (percent) => {
@@ -59,7 +67,12 @@ const parseTurkishNumber = (str) => {
   return parseFloat(str.toString().replace(/\./g, '').replace(',', '.'));
 };
 
-const PriceItem = ({ item }) => {
+const PriceItem = ({ item, isTablet, isLandscape }) => {
+  // Tablette ölçeklenmiş ölçüler (telefonda mevcut değerler)
+  const nameSize = isTablet ? 20 : 17;
+  const priceSize = isTablet ? 21 : 18;
+  const rowMinHeight = isTablet ? 70 : 60;
+
   // Satış/Alış farkı yüzdesini hesapla (spread için)
   const spreadInfo = calculateSpreadPercent(item.buying, item.selling);
   const percent = `%${spreadInfo.percent}`;
@@ -148,15 +161,15 @@ const PriceItem = ({ item }) => {
         pressed && styles.itemPressed,
       ]}
     >
-      <Animated.View style={[styles.itemContainer, { backgroundColor }]}>
+      <Animated.View style={[styles.itemContainer, isTablet && (isLandscape ? styles.rowPadTablet : styles.rowPadTabletPortrait), { minHeight: rowMinHeight, backgroundColor }]}>
         {/* Sol: Ürün adı 2 satırda, saat ve fiyatlarla aynı hizada */}
-        <View style={styles.nameSection}>
-          <Text style={styles.productName} numberOfLines={2}>{item.name?.toUpperCase()}</Text>
+        <View style={[styles.nameSection, isTablet && styles.colNameTablet]}>
+          <Text style={[styles.productName, { fontSize: nameSize, lineHeight: nameSize + 4 }]} numberOfLines={2}>{item.name?.toUpperCase()}</Text>
           <View style={styles.emptyRow} />
         </View>
 
         {/* Saat: Fiyat adıyla aynı hizada */}
-        <View style={styles.timeSection}>
+        <View style={isTablet ? styles.colTimeTablet : styles.timeSection}>
           <View style={styles.timeContent}>
             <Ionicons name="time-outline" size={12} color="#9ca3af" />
             <Text style={styles.updateTime}>{formatTime()}</Text>
@@ -165,14 +178,14 @@ const PriceItem = ({ item }) => {
         </View>
 
         {/* Alış: Satışla aynı hizada */}
-        <View style={styles.midSection}>
-          <Text style={[styles.priceVal, { color: buyingColor }]}>{item.buying}</Text>
+        <View style={isTablet ? styles.colMidTablet : styles.midSection}>
+          <Text style={[styles.priceVal, { fontSize: priceSize, color: buyingColor }]}>{item.buying}</Text>
           <View style={styles.emptyRow} />
         </View>
 
         {/* Sağ: Satış (üst) + Değişim (alt) */}
-        <View style={styles.rightSection}>
-          <Text style={[styles.priceValBold, { color: sellingColor }]}>{item.selling}</Text>
+        <View style={isTablet ? styles.colRightTablet : styles.rightSection}>
+          <Text style={[styles.priceValBold, { fontSize: priceSize, color: sellingColor }]}>{item.selling}</Text>
           <View style={styles.changeRow}>
             <Text style={[styles.percentText, { color: spreadColor }]}>
               {percent}
@@ -190,34 +203,77 @@ const PriceItem = ({ item }) => {
   );
 };
 
+const Disclaimer = () => (
+  <View style={styles.disclaimerContainer}>
+    <FontAwesome5 name="info-circle" size={12} color="#9ca3af" />
+    <Text style={styles.disclaimerText}>
+      Fiyatlar bilgi amaçlıdır, yatırım tavsiyesi niteliği taşımaz.
+    </Text>
+  </View>
+);
+
 const PriceList = ({ data, topRates, showHeader = true, navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet, isLandscape } = useResponsive();
   const sections = [{ title: 'Prices', data: data }];
+  const bottomPad = 60 + insets.bottom + 10;
+
+  // ── Tablet YATAY: 2 kolon grid ──
+  if (isTablet && isLandscape) {
+    const half = Math.ceil(data.length / 2);
+    const leftData = data.slice(0, half);
+    const rightData = data.slice(half);
+    return (
+      <View style={styles.container}>
+        {showHeader && <Header topRates={topRates} navigation={navigation} />}
+        <ScrollView
+          style={styles.listContainer}
+          contentContainerStyle={{ paddingBottom: bottomPad, alignItems: 'center' }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.twoColRow}>
+            <View style={styles.col}>
+              <ListHeader isTablet={isTablet} isLandscape={true} />
+              {leftData.map((item, i) => (
+                <PriceItem key={`l-${item.code}-${i}`} item={item} isTablet={isTablet} isLandscape={true} />
+              ))}
+            </View>
+            <View style={styles.colDivider} />
+            <View style={styles.col}>
+              <ListHeader isTablet={isTablet} isLandscape={true} />
+              {rightData.map((item, i) => (
+                <PriceItem key={`r-${item.code}-${i}`} item={item} isTablet={isTablet} isLandscape={true} />
+              ))}
+            </View>
+          </View>
+          <Disclaimer />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ── Telefon (değişmez) + Tablet DİKEY (ortalanmış tek kolon) ──
+  const list = (
+    <SectionList
+      sections={sections}
+      keyExtractor={(item, index) => item.code + index}
+      renderItem={({ item }) => <PriceItem item={item} isTablet={isTablet} isLandscape={isLandscape} />}
+      renderSectionHeader={() => <ListHeader isTablet={isTablet} isLandscape={isLandscape} />}
+      stickySectionHeadersEnabled={true}
+      contentContainerStyle={{ paddingBottom: bottomPad }}
+      showsVerticalScrollIndicator={false}
+      style={styles.listContainer}
+      ListFooterComponent={<Disclaimer />}
+    />
+  );
 
   return (
     <View style={styles.container}>
       {/* Header opsiyonel */}
       {showHeader && <Header topRates={topRates} navigation={navigation} />}
-      
-      {/* Sadece liste scroll olacak */}
-      <SectionList
-        sections={sections}
-        keyExtractor={(item, index) => item.code + index}
-        renderItem={({ item }) => <PriceItem item={item} />}
-        renderSectionHeader={() => <ListHeader />}
-        stickySectionHeadersEnabled={true}
-        contentContainerStyle={{ paddingBottom: 60 + insets.bottom + 10 }}
-        showsVerticalScrollIndicator={false}
-        style={styles.listContainer}
-        ListFooterComponent={
-          <View style={styles.disclaimerContainer}>
-            <FontAwesome5 name="info-circle" size={12} color="#9ca3af" />
-            <Text style={styles.disclaimerText}>
-              Fiyatlar bilgi amaçlıdır, yatırım tavsiyesi niteliği taşımaz.
-            </Text>
-          </View>
-        }
-      />
+
+      {/* Tam genişlik; tablette kolonlar flex ile yayılır (PriceItem/ListHeader içinde) */}
+      {list}
     </View>
   );
 };
@@ -229,6 +285,48 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     flex: 1,
+  },
+  // Tablet: tam genişlik + kolonları flex ile yay (ortadaki boşluk dağılır)
+  // NOT: base'deki sabit width'i temizlemek için MERGE değil, TAM DEĞİŞTİRME (ternary) kullanılır.
+  rowPadTablet: {
+    paddingHorizontal: 32,
+  },
+  // Dikey tablette fiyatlar kenara yaklaşsın diye daha az yatay padding
+  rowPadTabletPortrait: {
+    paddingHorizontal: 16,
+  },
+  colNameTablet: {
+    flex: 1.6,
+  },
+  colTimeTablet: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  colMidTablet: {
+    flex: 1.2,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  colRightTablet: {
+    flex: 1.2,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  // Tablet yatay: 2 kolon grid
+  twoColRow: {
+    flexDirection: 'row',
+    width: '100%',
+    maxWidth: 1200,
+    alignItems: 'flex-start',
+  },
+  col: {
+    flex: 1,
+  },
+  colDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+    backgroundColor: '#e5e7eb',
   },
   listHeader: {
     flexDirection: 'row',

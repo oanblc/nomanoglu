@@ -1,7 +1,7 @@
 export const palette = {
-  headerGradientStart: '#F7DE00',
-  headerGradientMiddle: '#F7DE00',
-  headerGradientEnd: '#F7DE00',
+  headerGradientStart: '#F3BA1C',
+  headerGradientMiddle: '#F3BA1C',
+  headerGradientEnd: '#F3BA1C',
   background: '#e0e0e0',
   screenBackground: '#FFFFFF',
 
@@ -25,7 +25,7 @@ export const palette = {
   border: '#eeeeee',
 
   // Navigation
-  navActive: '#F7DE00',
+  navActive: '#F3BA1C',
   navInactive: '#aaaaaa',
   navBorder: '#dddddd',
   navBackground: '#FFFFFF',

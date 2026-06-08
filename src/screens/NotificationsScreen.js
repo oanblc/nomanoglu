@@ -107,7 +107,7 @@ const NotificationsScreen = ({ navigation }) => {
   const getNotificationIcon = (type) => {
     switch (type) {
       case 'alarm':
-        return { name: 'bell', color: '#F7DE00' };
+        return { name: 'bell', color: '#F3BA1C' };
       case 'price':
         return { name: 'chart-line', color: '#22C55E' };
       case 'info':
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   },
   notificationCardUnread: {
     backgroundColor: '#FFFBEB',
-    borderColor: 'rgba(247, 222, 0, 0.3)',
+    borderColor: 'rgba(243, 186, 28, 0.3)',
   },
   iconContainer: {
     width: 44,
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#F7DE00',
+    backgroundColor: '#F3BA1C',
     marginLeft: 8,
   },
   notificationBody: {
