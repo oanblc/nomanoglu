@@ -7,8 +7,7 @@ import { palette } from '../../theme/colors';
 
 const FAVORITES_KEY = '@favorites';
 
-// Varsayılan slider ürünleri (favori yoksa gösterilecek)
-const DEFAULT_SLIDER_CODES = ['HAS ALTIN', 'ÇEYREK ALTIN', 'YARIM ALTIN'];
+// Favori yoksa backend sıralamasına göre ilk 3 ürün gösterilir
 
 
 // Initial placeholder - Backend'den yüklenecek
@@ -62,33 +61,20 @@ const HomeScreen = ({ navigation }) => {
   const topRates = useMemo(() => {
     if (!prices || prices.length === 0) return [];
 
-    // Hangi kodları göstereceğimizi belirle
-    let codesToShow;
-    if (favorites.length > 0) {
-      // Favoriler varsa tüm favorileri göster
-      codesToShow = favorites.map(f => f.code);
-    } else {
-      // Favori yoksa varsayılan ürünleri göster (Has, Çeyrek, Yarım)
-      codesToShow = DEFAULT_SLIDER_CODES;
-    }
+    // Favoriler varsa favorileri, yoksa ilk 3 ürünü göster
+    const source = favorites.length > 0
+      ? prices.filter(p => favorites.some(f => f.code === p.code))
+      : prices.slice(0, 3);
 
-    // Seçilen kodlara göre fiyatları bul ve formatla
-    return codesToShow
-      .map(code => {
-        const p = prices.find(price => price.code === code);
-        if (!p) return null;
-
-        return {
-          symbol: p.code,
-          name: p.name || p.code,
-          buying: p.buying,
-          selling: p.selling,
-          price: p.selling,
-          percent: `%${p.changePercent || '0.00'}`,
-          isPositive: p.isPositive
-        };
-      })
-      .filter(Boolean); // null değerleri filtrele
+    return source.map(p => ({
+      symbol: p.name || p.code,
+      name: p.name || p.code,
+      buying: p.buying,
+      selling: p.selling,
+      price: p.selling,
+      percent: `%${p.changePercent || '0.00'}`,
+      isPositive: p.isPositive
+    }));
   }, [prices, favorites]);
 
   return (

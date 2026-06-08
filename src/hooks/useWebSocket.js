@@ -44,6 +44,8 @@ export const useWebSocket = () => {
   const previousPricesRef = useRef({}); // Önceki fiyatları sakla
   const pricesMapRef = useRef({}); // Tüm fiyatları map olarak sakla (kaybolmaması için)
   const alarmsRef = useRef([]); // Alarmları sakla
+  const alarmCheckInProgressRef = useRef(false); // Alarm kontrolü kilidi
+  const lastAlarmLoadRef = useRef(0); // Son alarm yükleme zamanı
 
   // Fiyatları AsyncStorage'a kaydet (uygulama kapansa bile korunsun)
   const savePricesToCache = async (pricesMap) => {
@@ -79,11 +81,23 @@ export const useWebSocket = () => {
     try {
       const stored = await AsyncStorage.getItem(ALARMS_KEY);
       if (stored) {
-        alarmsRef.current = JSON.parse(stored);
-        console.log('📋 Alarmlar yüklendi:', alarmsRef.current.length, 'alarm', JSON.stringify(alarmsRef.current));
+        const storedAlarms = JSON.parse(stored);
+
+        // Memory'deki triggered durumu koru (AsyncStorage henüz yazılmamış olabilir)
+        const memoryTriggeredIds = new Set(
+          alarmsRef.current.filter(a => a.triggered).map(a => a.id)
+        );
+
+        alarmsRef.current = storedAlarms.map(a => {
+          if (memoryTriggeredIds.has(a.id)) {
+            return { ...a, triggered: true, isActive: false };
+          }
+          return a;
+        });
+
+        console.log('📋 Alarmlar yüklendi:', alarmsRef.current.length, 'alarm');
       } else {
         alarmsRef.current = [];
-        console.log('📋 Alarm yok');
       }
     } catch (error) {
       console.log('Alarmlar yüklenemedi:', error);
@@ -111,25 +125,44 @@ export const useWebSocket = () => {
     }
   };
 
-  // Alarmları kontrol et
+  // Alarmları kontrol et (kilit mekanizmalı)
   const checkAlarmsWithPrices = async (pricesData) => {
-    console.log('🔔 checkAlarmsWithPrices çağrıldı, alarm sayısı:', alarmsRef.current.length);
+    // Kilit kontrolü - başka bir kontrol devam ediyorsa atla
+    if (alarmCheckInProgressRef.current) {
+      console.log('⏳ Alarm kontrolü zaten devam ediyor, atlanıyor');
+      return;
+    }
+
     if (alarmsRef.current.length === 0) {
-      console.log('⚠️ Alarm yok, kontrol atlanıyor');
       return;
     }
 
     // Sadece aktif ve henüz tetiklenmemiş alarmları kontrol et
     const activeAlarms = alarmsRef.current.filter(a => !a.triggered && a.isActive !== false);
     if (activeAlarms.length === 0) {
-      console.log('⚠️ Aktif alarm yok');
       return;
     }
 
-    await checkAlarms(pricesData, activeAlarms, async (triggeredIds) => {
-      // Tetiklenen alarmları işaretle
-      await markAlarmsAsTriggered(triggeredIds);
-    });
+    // Kilidi aç
+    alarmCheckInProgressRef.current = true;
+
+    try {
+      await checkAlarms(pricesData, activeAlarms, async (triggeredIds) => {
+        // Önce memory'de anında pasif yap (race condition önlemi)
+        alarmsRef.current = alarmsRef.current.map(a => {
+          if (triggeredIds.includes(a.id)) {
+            return { ...a, triggered: true, isActive: false, triggeredAt: new Date().toISOString() };
+          }
+          return a;
+        });
+
+        // Sonra AsyncStorage'a yaz
+        await markAlarmsAsTriggered(triggeredIds);
+      });
+    } finally {
+      // Kilidi kapat
+      alarmCheckInProgressRef.current = false;
+    }
   };
 
   // İlk yüklemede cache'den fiyatları çek
@@ -236,8 +269,12 @@ export const useWebSocket = () => {
       socketRef.current.on('priceUpdate', async (data) => {
         console.log('📊 Fiyat güncellemesi alındı:', data.prices?.length || 0, 'ürün');
         if (data && data.prices && data.prices.length > 0) {
-          // Alarmları yeniden yükle (yeni alarm eklenmiş olabilir)
-          await loadAlarms();
+          // Alarmları 30 saniyede bir yeniden yükle (her güncellemede değil)
+          const now = Date.now();
+          if (now - lastAlarmLoadRef.current > 30000) {
+            lastAlarmLoadRef.current = now;
+            await loadAlarms();
+          }
 
           // WebSocket'ten gelen fiyat kodlarını al
           const wsPriceCodes = new Set(

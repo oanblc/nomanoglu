@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nomanoğlu Altın",
     "slug": "nomanoglu-altin",
-    "version": "1.0.0",
+    "version": "1.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,11 +10,14 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1e3a5f"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nomanoglu.altin"
+      "bundleIdentifier": "com.nomanoglu.altin",
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": []
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +25,8 @@
         "backgroundColor": "#1e3a5f"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.nomanoglu.altin"
+      "package": "com.nomanoglu.altin",
+      "versionCode": 5
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -45,8 +49,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "your-project-id"
+        "projectId": "9acf7b1a-30ba-46ba-a5f5-5770d3f16ea2"
       }
-    }
+    },
+    "owner": "oanblc"
   }
 }

@@ -110,6 +110,10 @@ const Header = ({ topRates = [], navigation }) => {
         navigation.navigate('MainTabs', { screen: 'AnaSayfa' });
       } else if (action === 'kycform' && navigation) {
         navigation.navigate('EmployeeLogin');
+      } else if (action === 'privacy') {
+        Linking.openURL('https://www.nomanoglualtin.com/gizlilik-politikasi');
+      } else if (action === 'terms') {
+        Linking.openURL('https://www.nomanoglualtin.com/kullanim-kosullari');
       }
     }, 300);
   };
@@ -231,7 +235,7 @@ const Header = ({ topRates = [], navigation }) => {
             <View style={styles.drawerContainer}>
               {/* Header - Sarı Arka Plan */}
               <LinearGradient
-                colors={['#F7DE00', '#F7DE00']}
+                colors={['#F3BA1C', '#F3BA1C']}
                 style={[styles.drawerHeader, { paddingTop: insets.top }]}
               >
                 <View style={styles.drawerHeaderRow}>
@@ -252,7 +256,7 @@ const Header = ({ topRates = [], navigation }) => {
                 <View style={styles.menuList}>
                   <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuPress('home')}>
                     <View style={styles.menuIconBox}>
-                      <FontAwesome5 name="home" size={16} color="#F7DE00" />
+                      <FontAwesome5 name="home" size={16} color="#F3BA1C" />
                     </View>
                     <Text style={styles.menuItemText}>Ana Sayfa</Text>
                     <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
@@ -260,7 +264,7 @@ const Header = ({ topRates = [], navigation }) => {
 
                   <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuPress('markets')}>
                     <View style={styles.menuIconBox}>
-                      <FontAwesome5 name="chart-line" size={16} color="#F7DE00" />
+                      <FontAwesome5 name="chart-line" size={16} color="#F3BA1C" />
                     </View>
                     <Text style={styles.menuItemText}>Piyasalar</Text>
                     <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
@@ -268,7 +272,7 @@ const Header = ({ topRates = [], navigation }) => {
 
                   <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuPress('favorites')}>
                     <View style={styles.menuIconBox}>
-                      <FontAwesome5 name="star" size={16} color="#F7DE00" />
+                      <FontAwesome5 name="star" size={16} color="#F3BA1C" />
                     </View>
                     <Text style={styles.menuItemText}>Favoriler</Text>
                     <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
@@ -276,7 +280,7 @@ const Header = ({ topRates = [], navigation }) => {
 
                   <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuPress('alarms')}>
                     <View style={styles.menuIconBox}>
-                      <FontAwesome5 name="bell" size={16} color="#F7DE00" />
+                      <FontAwesome5 name="bell" size={16} color="#F3BA1C" />
                     </View>
                     <Text style={styles.menuItemText}>Alarmlar</Text>
                     <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
@@ -300,10 +304,23 @@ const Header = ({ topRates = [], navigation }) => {
 
                   <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuPress('kycform')}>
                     <View style={styles.menuIconBox}>
-                      <FontAwesome5 name="file-alt" size={16} color="#F7DE00" />
+                      <FontAwesome5 name="file-alt" size={16} color="#F3BA1C" />
                     </View>
                     <Text style={styles.menuItemText}>Müşteri Formu</Text>
                     <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Legal Links */}
+                <View style={styles.legalSection}>
+                  <TouchableOpacity style={styles.legalItem} onPress={() => handleMenuPress('privacy')}>
+                    <FontAwesome5 name="shield-alt" size={12} color="#9CA3AF" />
+                    <Text style={styles.legalText}>Gizlilik Politikası</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.legalDivider}>|</Text>
+                  <TouchableOpacity style={styles.legalItem} onPress={() => handleMenuPress('terms')}>
+                    <FontAwesome5 name="file-contract" size={12} color="#9CA3AF" />
+                    <Text style={styles.legalText}>Kullanım Koşulları</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -579,7 +596,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   contactCard: {
-    backgroundColor: '#F7DE00',
+    backgroundColor: '#F3BA1C',
     borderRadius: 16,
     padding: 16,
     marginTop: 8,
@@ -695,6 +712,30 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#1F2937',
   },
+  legalSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  legalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  legalText: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    fontWeight: '500',
+  },
+  legalDivider: {
+    fontSize: 11,
+    color: '#D1D5DB',
+    marginHorizontal: 8,
+  },
   contactSection: {
     flexDirection: 'row',
     gap: 10,
@@ -705,7 +746,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F7DE00',
+    backgroundColor: '#F3BA1C',
     paddingVertical: 12,
     borderRadius: 10,
     gap: 8,

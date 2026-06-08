@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, StatusBar, Image, TextInput, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, StatusBar, Image, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5, FontAwesome6 } from '@expo/vector-icons';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -12,12 +12,6 @@ import { API_URL } from '../config';
 const ContactScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const sidebarRef = useRef(null);
-
-  // Form state
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
 
   // Data state
   const [settings, setSettings] = useState(null);
@@ -107,23 +101,6 @@ const ContactScreen = ({ navigation }) => {
     if (mapLink) {
       Linking.openURL(mapLink);
     }
-  };
-
-  const handleFormSubmit = () => {
-    if (!name.trim() || !phone.trim() || !message.trim()) {
-      Alert.alert('Eksik Bilgi', 'Lütfen ad, telefon ve mesaj alanlarını doldurun.');
-      return;
-    }
-
-    const body = `Ad Soyad: ${name}\nTelefon: ${phone}\nE-posta: ${email || '-'}\n\nMesaj:\n${message}`;
-    const emailAddress = settings?.contactEmail || 'info@nomanoglu.com';
-
-    const mailtoUrl = `mailto:${emailAddress}?subject=${encodeURIComponent(
-      'Mobil Uygulama İletişim Formu'
-    )}&body=${encodeURIComponent(body)}`;
-
-    Linking.openURL(mailtoUrl);
-    Alert.alert('Teşekkürler', 'Mesajınız e-posta uygulamanız üzerinden gönderilecektir.');
   };
 
   const toggleCity = (city) => {
@@ -335,60 +312,6 @@ const ContactScreen = ({ navigation }) => {
             )}
           </View>
 
-          {/* Contact Form Section */}
-          <View style={styles.section}>
-            <View style={styles.sectionTitleContainer}>
-              <View style={styles.titleLine} />
-              <Text style={styles.sectionTitle}>İletişim Formu</Text>
-              <View style={styles.titleLine} />
-            </View>
-            <View style={styles.formCard}>
-              <TextInput
-                style={styles.input}
-                placeholder="Ad Soyad *"
-                placeholderTextColor="#9ca3af"
-                value={name}
-                onChangeText={setName}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Telefon *"
-                placeholderTextColor="#9ca3af"
-                keyboardType="phone-pad"
-                value={phone}
-                onChangeText={setPhone}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="E-posta (opsiyonel)"
-                placeholderTextColor="#9ca3af"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-              />
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                placeholder="Mesajınız *"
-                placeholderTextColor="#9ca3af"
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
-                value={message}
-                onChangeText={setMessage}
-              />
-
-              <TouchableOpacity style={styles.submitButton} onPress={handleFormSubmit}>
-                <FontAwesome5 name="paper-plane" size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
-                <Text style={styles.submitButtonText}>Gönder</Text>
-              </TouchableOpacity>
-
-              <Text style={styles.formHint}>
-                * ile işaretli alanlar zorunludur. Mesajınız e-posta uygulamanız üzerinden iletilir.
-              </Text>
-            </View>
-          </View>
-
           {/* Social Media Section */}
           {socialButtons.length > 0 && (
             <View style={styles.section}>
@@ -576,7 +499,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginTop: 4,
     borderWidth: 1,
-    borderColor: 'rgba(247, 222, 0, 0.3)',
+    borderColor: 'rgba(243, 186, 28, 0.3)',
   },
   workingHoursInfo: {
     marginLeft: 12,
@@ -706,60 +629,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 14,
     color: '#888',
-  },
-  // Form Styles
-  formCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
-    borderLeftWidth: 4,
-    borderLeftColor: palette.headerGradientStart,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: '#111827',
-    marginBottom: 12,
-    backgroundColor: '#f9fafb',
-  },
-  textArea: {
-    height: 100,
-    textAlignVertical: 'top',
-  },
-  submitButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
-    backgroundColor: palette.headerGradientStart,
-    borderRadius: 25,
-    paddingVertical: 14,
-    shadowColor: palette.headerGradientStart,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  submitButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  formHint: {
-    marginTop: 10,
-    fontSize: 11,
-    color: '#6b7280',
-    textAlign: 'center',
   },
   // Social Media Styles
   socialContainer: {

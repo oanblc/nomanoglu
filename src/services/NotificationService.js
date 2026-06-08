@@ -241,24 +241,26 @@ export const checkAlarms = async (prices, alarms, onAlarmTriggered) => {
         }
       );
 
-      // Expo Go'da push notification çalışmadığı için Alert kullan
-      Alert.alert(
-        '🔔 Fiyat Alarmı!',
-        `${alarm.code} ${priceTypeText} fiyatı ${alarm.targetPrice} ${conditionText}!\nGüncel: ${formattedCurrentPrice}`,
-        [{ text: 'Tamam' }]
-      );
-
-      // Ayrıca local notification da göndermeyi dene (development build'de çalışır)
-      await sendLocalNotification(
-        '🔔 Fiyat Alarmı!',
-        notificationBody,
-        {
-          alarmId: alarm.id,
-          code: alarm.code,
-          targetPrice: alarm.targetPrice,
-          currentPrice: formattedCurrentPrice,
-        }
-      );
+      if (Notifications) {
+        // Development build: sadece push notification gönder
+        await sendLocalNotification(
+          '🔔 Fiyat Alarmı!',
+          notificationBody,
+          {
+            alarmId: alarm.id,
+            code: alarm.code,
+            targetPrice: alarm.targetPrice,
+            currentPrice: formattedCurrentPrice,
+          }
+        );
+      } else {
+        // Expo Go: push çalışmaz, Alert kullan
+        Alert.alert(
+          '🔔 Fiyat Alarmı!',
+          `${alarm.code} ${priceTypeText} fiyatı ${alarm.targetPrice} ${conditionText}!\nGüncel: ${formattedCurrentPrice}`,
+          [{ text: 'Tamam' }]
+        );
+      }
 
       triggeredAlarms.push(alarm.id);
     }
