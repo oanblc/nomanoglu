@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Animated, Image } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { palette, gradient } from '../../theme/colors';
+import { View, StyleSheet, Animated, Image } from 'react-native';
 
 const SplashScreen = ({ onFinish }) => {
   const [fadeAnim] = useState(new Animated.Value(0));
@@ -44,12 +42,7 @@ const SplashScreen = ({ onFinish }) => {
   }, []);
 
   return (
-    <LinearGradient
-      colors={gradient}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.container}
-    >
+    <View style={styles.container}>
       <Animated.View
         style={[
           styles.logoContainer,
@@ -58,19 +51,20 @@ const SplashScreen = ({ onFinish }) => {
           },
         ]}
       >
-        <Image 
-          source={require('../../assets/logo.png')} 
+        <Image
+          source={require('../../assets/logo.png')}
           style={styles.logoImage}
           resizeMode="contain"
         />
       </Animated.View>
-    </LinearGradient>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },

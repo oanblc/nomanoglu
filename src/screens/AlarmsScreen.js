@@ -66,6 +66,18 @@ const AlarmsScreen = ({ navigation }) => {
   const [priceType, setPriceType] = useState('selling');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Ürün seçilince modalı otomatik ayar bölümüne kaydırmak için
+  const modalScrollRef = useRef(null);
+  const configYRef = useRef(0);
+
+  // Ürün seç + ayar bölümüne otomatik kaydır
+  const handleSelectPrice = (price) => {
+    setSelectedPrice(price);
+    setTimeout(() => {
+      modalScrollRef.current?.scrollTo({ y: Math.max(0, configYRef.current - 12), animated: true });
+    }, 60);
+  };
+
   const loadAlarms = async () => {
     try {
       const stored = await AsyncStorage.getItem(ALARMS_KEY);
@@ -306,7 +318,7 @@ const AlarmsScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.createModalBody} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={true}>
+            <ScrollView ref={modalScrollRef} style={styles.createModalBody} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={true}>
               {/* Select Price */}
               <Text style={styles.formLabel}>Fiyat Seçin</Text>
 
@@ -336,7 +348,7 @@ const AlarmsScreen = ({ navigation }) => {
                       styles.priceListItem,
                       selectedPrice?.code === price.code && styles.priceListItemSelected
                     ]}
-                    onPress={() => setSelectedPrice(price)}
+                    onPress={() => handleSelectPrice(price)}
                   >
                     <View style={styles.priceListInfo}>
                       <Text style={[
@@ -355,6 +367,9 @@ const AlarmsScreen = ({ navigation }) => {
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {/* Konum işareti: ürün seçilince buraya otomatik kaydırılır */}
+              <View onLayout={(e) => { configYRef.current = e.nativeEvent.layout.y; }} />
 
               {allPrices.length === 0 && (
                 <View style={styles.loadingContainer}>
