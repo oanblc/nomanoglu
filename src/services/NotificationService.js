@@ -4,6 +4,10 @@ import Constants from 'expo-constants';
 
 const NOTIFICATIONS_KEY = '@notifications';
 
+// Bu oturumda zaten bildirilen alarm id'leri — çoklu bildirimi engeller.
+// (useWebSocket'i birden çok ekran çağırır + fiyat tick yarışı; senkron Set ile atomik kilit)
+const notifiedAlarmIds = new Set();
+
 // Expo Go'da mı çalışıyoruz kontrol et
 const isExpoGo = Constants.appOwnership === 'expo';
 
@@ -215,6 +219,13 @@ export const checkAlarms = async (prices, alarms, onAlarmTriggered) => {
     }
 
     if (isTriggered) {
+      // Çoklu bildirim koruması: bu alarm bu oturumda zaten bildirildiyse atla.
+      // (has/add senkron + await'siz → JS tek-thread'de atomik; eşzamanlı çağrılar tek bildirim verir)
+      if (notifiedAlarmIds.has(alarm.id)) {
+        continue;
+      }
+      notifiedAlarmIds.add(alarm.id);
+
       console.log(`🔔 Alarm tetiklendi: ${alarm.code} - Güncel: ${currentPrice}, Hedef: ${targetPrice}`);
 
       // Bildirim gönder

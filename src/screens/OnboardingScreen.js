@@ -28,7 +28,7 @@ const slides = [
     icon: 'coins',
     title: 'Canlı Altın Fiyatları',
     description: 'Güncel altın ve döviz fiyatlarını anlık olarak takip edin. Fiyatlar saniyeler içinde güncellenir.',
-    color: '#F7DE00',
+    color: '#F3BA1C',
   },
   {
     id: '2',

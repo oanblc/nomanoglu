@@ -6,11 +6,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeScreen from '../screens/HomeScreen';
 import { palette } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
+import { useResponsive } from '../hooks/useResponsive';
 
 const Tab = createBottomTabNavigator();
 
 const BottomTabNavigator = () => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  // Tabletta tab bar daha hafif büyütülür; ikon/label aşırı küçük görünmesin diye.
+  const tabBarHeight = (isTablet ? 76 : 60) + insets.bottom;
+  const labelFontSize = isTablet ? 13 : 10;
+  const iconSize = isTablet ? 24 : 20;
+  const itemMinWidth = isTablet ? 120 : 70;
+  const verticalPad = isTablet ? 12 : 8;
 
   return (
     <Tab.Navigator
@@ -22,9 +30,9 @@ const BottomTabNavigator = () => {
         tabBarStyle: {
           backgroundColor: '#f9fafb',
           borderTopWidth: 0,
-          height: 60 + insets.bottom,
-          paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8,
-          paddingTop: 8,
+          height: tabBarHeight,
+          paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : verticalPad,
+          paddingTop: verticalPad,
           shadowColor: '#000',
           shadowOffset: { width: 0, height: -2 },
           shadowOpacity: 0.08,
@@ -33,7 +41,7 @@ const BottomTabNavigator = () => {
         },
         tabBarLabelStyle: {
           ...typography.navLabel,
-          fontSize: 10,
+          fontSize: labelFontSize,
           fontWeight: '700',
           marginTop: 2,
         },
@@ -42,7 +50,7 @@ const BottomTabNavigator = () => {
         },
         tabBarItemStyle: {
           flex: 1,
-          minWidth: 70,
+          minWidth: itemMinWidth,
         },
       }}
     >
@@ -52,7 +60,7 @@ const BottomTabNavigator = () => {
         options={{
           tabBarLabel: 'Ana Sayfa',
           tabBarIcon: ({ color, size }) => (
-            <FontAwesome5 name="home" size={20} color={color} />
+            <FontAwesome5 name="home" size={iconSize} color={color} />
           ),
         }}
       />
@@ -68,7 +76,7 @@ const BottomTabNavigator = () => {
         options={{
           tabBarLabel: 'Instagram',
           tabBarIcon: ({ focused, size }) => (
-            <FontAwesome5 name="instagram" size={20} color="#E4405F" />
+            <FontAwesome5 name="instagram" size={iconSize} color="#E4405F" />
           ),
         }}
       />
@@ -84,7 +92,7 @@ const BottomTabNavigator = () => {
         options={{
           tabBarLabel: 'TikTok',
           tabBarIcon: ({ focused, size }) => (
-            <FontAwesome5 name="tiktok" size={20} color="#000000" />
+            <FontAwesome5 name="tiktok" size={iconSize} color="#000000" />
           ),
         }}
       />
@@ -100,7 +108,7 @@ const BottomTabNavigator = () => {
         options={{
           tabBarLabel: 'Web Sitesi',
           tabBarIcon: ({ focused, size }) => (
-            <FontAwesome5 name="globe" size={20} color="#1E90FF" />
+            <FontAwesome5 name="globe" size={iconSize} color="#1E90FF" />
           ),
         }}
       />

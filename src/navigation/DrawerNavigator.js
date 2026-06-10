@@ -100,8 +100,8 @@ const styles = StyleSheet.create({
     paddingTop: 48,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#F7DE00',
-    shadowColor: '#F7DE00',
+    borderBottomColor: '#F3BA1C',
+    shadowColor: '#F3BA1C',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   },
   menuIcon: {
     fontSize: 24,
-    color: '#F7DE00',
+    color: '#F3BA1C',
     fontWeight: 'bold',
   },
   headerCenter: {
@@ -121,16 +121,16 @@ const styles = StyleSheet.create({
   },
   headerLogoBorder: {
     borderWidth: 2,
-    borderColor: '#F7DE00',
+    borderColor: '#F3BA1C',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 4,
-    backgroundColor: 'rgba(247, 222, 0, 0.05)',
+    backgroundColor: 'rgba(243, 186, 28, 0.05)',
   },
   headerTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F7DE00',
+    color: '#F3BA1C',
     letterSpacing: 1,
     textAlign: 'center',
   },
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F9FAFB',
   },
   drawerHeader: {
-    backgroundColor: '#F7DE00',
+    backgroundColor: '#F3BA1C',
     paddingVertical: 8,
     paddingHorizontal: 24,
     paddingTop: 48,

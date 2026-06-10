@@ -2,18 +2,19 @@
   "expo": {
     "name": "Nomanoğlu Altın",
     "slug": "nomanoglu-altin",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "version": "1.2",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1e3a5f"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
+      "requireFullScreen": false,
       "bundleIdentifier": "com.nomanoglu.altin"
     },
     "android": {

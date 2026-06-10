@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
-import { sendTestNotification } from '../services/NotificationService';
 import Sidebar from '../components/Sidebar';
 import { useWebSocket } from '../hooks/useWebSocket';
 
@@ -66,6 +65,18 @@ const AlarmsScreen = ({ navigation }) => {
   const [condition, setCondition] = useState('above');
   const [priceType, setPriceType] = useState('selling');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Ürün seçilince modalı otomatik ayar bölümüne kaydırmak için
+  const modalScrollRef = useRef(null);
+  const configYRef = useRef(0);
+
+  // Ürün seç + ayar bölümüne otomatik kaydır
+  const handleSelectPrice = (price) => {
+    setSelectedPrice(price);
+    setTimeout(() => {
+      modalScrollRef.current?.scrollTo({ y: Math.max(0, configYRef.current - 12), animated: true });
+    }, 60);
+  };
 
   const loadAlarms = async () => {
     try {
@@ -140,19 +151,6 @@ const AlarmsScreen = ({ navigation }) => {
     Linking.openURL('https://www.nomanoglu.com.tr/');
   };
 
-  const handleTestNotification = async () => {
-    try {
-      await sendTestNotification();
-      Alert.alert(
-        'Test Bildirimi Gönderildi',
-        'Bildirim panelini kontrol edin!',
-        [{ text: 'Tamam' }]
-      );
-    } catch (error) {
-      Alert.alert('Hata', 'Bildirim gönderilemedi. Lütfen bildirim izinlerini kontrol edin.');
-    }
-  };
-
   const renderEmpty = () => (
     <View style={styles.empty}>
       <FontAwesome5 name="bell-slash" size={80} color="#e0e0e0" />
@@ -161,11 +159,6 @@ const AlarmsScreen = ({ navigation }) => {
 
       <TouchableOpacity style={styles.createButton} onPress={() => setModalVisible(true)}>
         <Text style={styles.createButtonText}>ALARM OLUŞTUR</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.testButton} onPress={handleTestNotification}>
-        <FontAwesome5 name="bell" size={16} color={palette.headerGradientStart} />
-        <Text style={styles.testButtonText}>Test Bildirimi Gönder</Text>
       </TouchableOpacity>
     </View>
   );
@@ -325,7 +318,7 @@ const AlarmsScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.createModalBody} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={true}>
+            <ScrollView ref={modalScrollRef} style={styles.createModalBody} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={true}>
               {/* Select Price */}
               <Text style={styles.formLabel}>Fiyat Seçin</Text>
 
@@ -355,7 +348,7 @@ const AlarmsScreen = ({ navigation }) => {
                       styles.priceListItem,
                       selectedPrice?.code === price.code && styles.priceListItemSelected
                     ]}
-                    onPress={() => setSelectedPrice(price)}
+                    onPress={() => handleSelectPrice(price)}
                   >
                     <View style={styles.priceListInfo}>
                       <Text style={[
@@ -374,6 +367,9 @@ const AlarmsScreen = ({ navigation }) => {
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {/* Konum işareti: ürün seçilince buraya otomatik kaydırılır */}
+              <View onLayout={(e) => { configYRef.current = e.nativeEvent.layout.y; }} />
 
               {allPrices.length === 0 && (
                 <View style={styles.loadingContainer}>
@@ -594,24 +590,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.5,
   },
-  testButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: palette.headerGradientStart,
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 25,
-    marginTop: 15,
-    gap: 8,
-  },
-  testButtonText: {
-    color: palette.headerGradientStart,
-    fontSize: 14,
-    fontWeight: '600',
-  },
   bottomTabBar: {
     flexDirection: 'row',
     backgroundColor: '#f9fafb',
@@ -646,7 +624,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
     borderWidth: 1,
-    borderColor: 'rgba(247, 222, 0, 0.12)',
+    borderColor: 'rgba(243, 186, 28, 0.12)',
   },
   alarmCardInactive: {
     backgroundColor: '#f5f5f5',
