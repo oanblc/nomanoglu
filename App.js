@@ -12,6 +12,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/components/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
+import { checkForUpdate } from './src/services/updateCheck';
 
 // Font yüklenene kadar splash screen'i göster
 ExpoSplashScreen.preventAutoHideAsync();
@@ -95,6 +96,13 @@ export default function App() {
       setAppReady(true);
     }
   }, [showSplash, showOnboarding]);
+
+  // Uygulama hazır olunca App Store'da daha yeni sürüm var mı kontrol et (yumuşak uyarı)
+  useEffect(() => {
+    if (appReady) {
+      checkForUpdate();
+    }
+  }, [appReady]);
 
   // Fontlar yüklenene kadar bekle
   if (!fontsLoaded) {
