@@ -39,11 +39,9 @@ const KYCFormScreen = ({ navigation }) => {
   // UI state
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [checking, setChecking] = useState(false);
   const [showBranchPicker, setShowBranchPicker] = useState(false);
-  // MASAK sonuç modalı
-  const [masakResult, setMasakResult] = useState(null); // { matched, status, score, matches[] }
-  const [masakSource, setMasakSource] = useState('check'); // 'check' | 'submit'
+  // MASAK sonuç modalı — 'Formu Gönder' akışına gömülü
+  const [masakResult, setMasakResult] = useState(null); // { matched, status: 'querying'|'cleared'|'blocked', score, matches[] }
 
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -228,9 +226,12 @@ const KYCFormScreen = ({ navigation }) => {
     }
 
     setLoading(true);
+    // Sorgu ekranını aç — backend /api/transactions içinde MASAK taraması yapar
+    setMasakResult({ status: 'querying' });
     try {
       const token = await getEmployeeToken();
       if (!token) {
+        setMasakResult(null);
         Alert.alert('Oturum Süresi Doldu', 'Lütfen tekrar giriş yapın');
         navigation.replace('EmployeeLogin');
         return;
@@ -263,14 +264,15 @@ const KYCFormScreen = ({ navigation }) => {
       const data = await response.json();
 
       if (data.success) {
-        Alert.alert(
-          'Başarılı',
-          'Müşteri tanı formu başarıyla gönderildi',
-          [{ text: 'Tamam', onPress: () => resetForm() }]
-        );
+        // Eşleşme yok — işlem kaydedildi. Yeşil 'temiz' mesajı; kapanışta form sıfırlanır.
+        setMasakResult({
+          matched: false,
+          status: 'cleared',
+          score: 0,
+          matches: []
+        });
       } else if (response.status === 403 && data.blocked) {
         // MASAK yaptırım eşleşmesi — işlem engellendi. Form sıfırlanmaz, modal açılır.
-        setMasakSource('submit');
         setMasakResult({
           matched: true,
           status: 'blocked',
@@ -278,70 +280,19 @@ const KYCFormScreen = ({ navigation }) => {
           matches: data.matches || []
         });
       } else if (response.status === 401) {
+        setMasakResult(null);
         await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
         navigation.replace('EmployeeLogin');
       } else {
+        setMasakResult(null);
         Alert.alert('Hata', data.message || 'Form gönderilemedi');
       }
     } catch (error) {
       console.error('Form gönderme hatası:', error);
+      setMasakResult(null);
       Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  // MASAK ön sorgusu: işlem oluşturmadan ad/TCKN'yi yaptırım listesine karşı kontrol et
-  const handleMasakCheck = async () => {
-    if (!fullName.trim() && (!identityNumber.trim() || identityNumber.length !== 11)) {
-      Alert.alert('Eksik Bilgi', 'Sorgu için isim veya 11 haneli TC/Vergi No girin');
-      return;
-    }
-    setChecking(true);
-    try {
-      const token = await getEmployeeToken();
-      if (!token) {
-        Alert.alert('Oturum Süresi Doldu', 'Lütfen tekrar giriş yapın');
-        navigation.replace('EmployeeLogin');
-        return;
-      }
-      const response = await fetch(`${API_URL}/api/masak/check`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ fullName: fullName.trim(), identityNumber: identityNumber.trim() })
-      });
-      const data = await response.json();
-      if (response.status === 401) {
-        await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
-        navigation.replace('EmployeeLogin');
-        return;
-      }
-      if (data.success && data.matched) {
-        setMasakSource('check');
-        setMasakResult({
-          matched: true,
-          status: 'blocked',
-          score: data.score,
-          matches: data.matches || []
-        });
-      } else if (data.success) {
-        setMasakSource('check');
-        setMasakResult({
-          matched: false,
-          status: 'cleared',
-          score: 0,
-          matches: []
-        });
-      } else {
-        Alert.alert('Hata', data.message || 'Sorgu yapılamadı');
-      }
-    } catch (error) {
-      Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
-    } finally {
-      setChecking(false);
     }
   };
 
@@ -625,23 +576,7 @@ const KYCFormScreen = ({ navigation }) => {
             </TouchableOpacity>
           </View>
 
-          {/* MASAK Ön Sorgu Butonu */}
-          <TouchableOpacity
-            style={[styles.masakButton, checking && styles.submitButtonDisabled]}
-            onPress={handleMasakCheck}
-            disabled={checking || loading}
-          >
-            {checking ? (
-              <ActivityIndicator size="small" color="#B91C1C" />
-            ) : (
-              <>
-                <FontAwesome5 name="shield-alt" size={15} color="#B91C1C" style={{ marginRight: 8 }} />
-                <Text style={styles.masakButtonText}>MASAK Sorgula</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* Gönder Butonu */}
+          {/* Gönder Butonu — MASAK taraması bu akışa gömülü */}
           <TouchableOpacity
             style={[styles.submitButton, loading && styles.submitButtonDisabled]}
             onPress={handleSubmit}
@@ -769,14 +704,19 @@ const KYCFormScreen = ({ navigation }) => {
         </View>
       </Modal>
 
-      {/* MASAK Sonuç Modalı (ön sorgu + bloke yanıtı) */}
+      {/* MASAK Sonuç Modalı — 'Formu Gönder' akışı (sorgulanıyor → temiz/bloke) */}
       <MasakResultModal
         visible={!!masakResult}
         result={masakResult}
-        source={masakSource}
+        source="submit"
         queriedFullName={fullName}
         queriedIdentity={identityNumber}
-        onClose={() => setMasakResult(null)}
+        onClose={() => {
+          // Temiz sonuç: işlem kaydedildi, yeni müşteriye hazırla. Bloke: form korunur.
+          const cleared = masakResult?.status === 'cleared';
+          setMasakResult(null);
+          if (cleared) resetForm();
+        }}
       />
 
     </View>
@@ -1070,23 +1010,6 @@ const styles = StyleSheet.create({
   submitButtonText: {
     color: '#1A1A1A',
     fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.5
-  },
-  masakButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1.5,
-    borderColor: '#FCA5A5',
-    borderRadius: 25,
-    paddingVertical: 14,
-    marginTop: 8
-  },
-  masakButtonText: {
-    color: '#B91C1C',
-    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.5
   },
