@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, StatusBar, Image, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5, FontAwesome6 } from '@expo/vector-icons';
@@ -8,9 +8,12 @@ import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
 import { API_URL } from '../config';
+import { useResponsive } from '../hooks/useResponsive';
 
 const ContactScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   const sidebarRef = useRef(null);
 
   // Form state
@@ -417,22 +420,22 @@ const ContactScreen = ({ navigation }) => {
       {/* Bottom Tab Bar */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
         <TouchableOpacity style={styles.tabItem} onPress={goToHome}>
-          <FontAwesome5 name="home" size={20} color={palette.navInactive} />
+          <FontAwesome5 name="home" size={isTablet ? 26 : 20} color={palette.navInactive} />
           <Text style={styles.tabLabel}>Ana Sayfa</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openInstagram}>
-          <FontAwesome5 name="instagram" size={20} color="#E4405F" />
+          <FontAwesome5 name="instagram" size={isTablet ? 26 : 20} color="#E4405F" />
           <Text style={styles.tabLabel}>Instagram</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openTikTok}>
-          <FontAwesome5 name="tiktok" size={20} color="#000000" />
+          <FontAwesome5 name="tiktok" size={isTablet ? 26 : 20} color="#000000" />
           <Text style={styles.tabLabel}>TikTok</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openWebsite}>
-          <FontAwesome5 name="globe" size={20} color="#1E90FF" />
+          <FontAwesome5 name="globe" size={isTablet ? 26 : 20} color="#1E90FF" />
           <Text style={styles.tabLabel}>Web Sitesi</Text>
         </TouchableOpacity>
       </View>
@@ -443,7 +446,9 @@ const ContactScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
@@ -480,7 +485,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#666',
   },
   content: {
@@ -489,6 +494,9 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 24,
     paddingHorizontal: 16,
+    width: '100%',
+    maxWidth: isTablet ? 720 : undefined,
+    alignSelf: 'center',
   },
   sectionTitleContainer: {
     flexDirection: 'row',
@@ -502,7 +510,7 @@ const styles = StyleSheet.create({
     opacity: 0.2,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: '#333333',
     marginHorizontal: 12,
@@ -528,7 +536,7 @@ const styles = StyleSheet.create({
   },
   totalBadgeText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -559,13 +567,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contactTitle: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '600',
     color: '#1f2937',
     marginBottom: 2,
   },
   contactSubtitle: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#6b7280',
   },
   workingHoursCard: {
@@ -583,12 +591,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   workingHoursText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#1f2937',
   },
   workingHoursNote: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#6b7280',
     marginTop: 2,
   },
@@ -625,12 +633,12 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   cityName: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '700',
     color: '#1f2937',
   },
   cityCount: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#6b7280',
     marginTop: 2,
   },
@@ -648,7 +656,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   branchName: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '600',
     color: '#1f2937',
   },
@@ -661,14 +669,14 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   branchAddress: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#4b5563',
     marginLeft: 8,
     flex: 1,
     lineHeight: 18,
   },
   branchHours: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#6b7280',
     marginLeft: 8,
   },
@@ -691,7 +699,7 @@ const styles = StyleSheet.create({
     borderColor: palette.headerGradientStart,
   },
   branchActionText: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#FFFFFF',
   },
@@ -704,7 +712,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: 12,
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
   },
   // Form Styles
@@ -726,7 +734,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#111827',
     marginBottom: 12,
     backgroundColor: '#f9fafb',
@@ -751,13 +759,13 @@ const styles = StyleSheet.create({
   },
   submitButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   formHint: {
     marginTop: 10,
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#6b7280',
     textAlign: 'center',
   },
@@ -801,11 +809,12 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...typography.navLabel,
-    fontSize: 10,
+    fontSize: fs(10),
     fontWeight: '700',
     marginTop: 2,
     color: palette.navInactive,
   },
-});
+  });
+};
 
 export default ContactScreen;

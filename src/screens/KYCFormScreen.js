@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity,
   StatusBar, Alert, ActivityIndicator, Image, Platform, KeyboardAvoidingView,
@@ -14,11 +14,15 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { palette, gradient } from '../../theme/colors';
 import { API_URL } from '../config';
 import MasakResultModal from '../components/MasakResultModal';
+import { useResponsive } from '../hooks/useResponsive';
 
 const EMPLOYEE_TOKEN_KEY = '@employee_token';
 
 const KYCFormScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  // Tablette fontları ve düzeni ölçekleyen stil fabrikası
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   // Form state
   const [fullName, setFullName] = useState('');
   const [identityNumber, setIdentityNumber] = useState('');
@@ -357,6 +361,7 @@ const KYCFormScreen = ({ navigation }) => {
         style={{ flex: 1, paddingBottom: insets.bottom }}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: 30 }]}>
+         <View style={styles.formInner}>
 
           {/* Kişisel Bilgiler */}
           <View style={styles.sectionCard}>
@@ -418,7 +423,9 @@ const KYCFormScreen = ({ navigation }) => {
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Kimlik Görseli</Text>
 
+            <View style={styles.idSidesRow}>
             {/* Ön Yüz */}
+            <View style={styles.idSideCol}>
             <Text style={styles.idSideLabel}>Ön Yüz</Text>
             <TouchableOpacity style={styles.idCardButton} onPress={() => pickImage('front')}>
               {idCardFront ? (
@@ -453,9 +460,11 @@ const KYCFormScreen = ({ navigation }) => {
                 </View>
               )}
             </TouchableOpacity>
+            </View>
 
             {/* Arka Yüz */}
-            <Text style={[styles.idSideLabel, { marginTop: 14 }]}>Arka Yüz</Text>
+            <View style={styles.idSideCol}>
+            <Text style={styles.idSideLabel}>Arka Yüz</Text>
             <TouchableOpacity style={styles.idCardButton} onPress={() => pickImage('back')}>
               {idCardBack ? (
                 <View style={styles.idCardCaptured}>
@@ -488,6 +497,8 @@ const KYCFormScreen = ({ navigation }) => {
                 </View>
               )}
             </TouchableOpacity>
+            </View>
+            </View>
           </View>
 
           {/* İşlem Bilgileri */}
@@ -592,6 +603,7 @@ const KYCFormScreen = ({ navigation }) => {
             )}
           </TouchableOpacity>
 
+         </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -723,7 +735,10 @@ const KYCFormScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+// Stil fabrikası: tablette fontları ×1.18 ölçekler (fs), içeriği ortalar.
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f3f4f6'
@@ -743,7 +758,7 @@ const styles = StyleSheet.create({
     padding: 5
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: palette.headerText
   },
@@ -752,6 +767,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16
+  },
+  // Tablette form içeriğini ortalanmış makul genişlikte tut
+  formInner: {
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: isTablet ? 760 : undefined
   },
   sectionCard: {
     backgroundColor: '#FFFFFF',
@@ -767,13 +788,13 @@ const styles = StyleSheet.create({
     borderLeftColor: palette.headerGradientStart
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '700',
     color: '#1f2937',
     marginBottom: 12
   },
   label: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '600',
     color: '#374151',
     marginBottom: 6,
@@ -785,7 +806,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#111827',
     backgroundColor: '#f9fafb'
   },
@@ -805,11 +826,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9fafb'
   },
   pickerText: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#111827'
   },
   pickerPlaceholder: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#9ca3af'
   },
   toggleRow: {
@@ -833,15 +854,23 @@ const styles = StyleSheet.create({
     borderColor: palette.headerGradientStart
   },
   toggleBtnText: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '600',
     color: '#9ca3af'
   },
   toggleBtnTextActive: {
     color: '#1A1A1A'
   },
+  // Tablette Ön/Arka yüz yan yana; telefonda alt alta
+  idSidesRow: {
+    flexDirection: isTablet ? 'row' : 'column',
+    gap: 12
+  },
+  idSideCol: {
+    flex: isTablet ? 1 : undefined
+  },
   idSideLabel: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#4b5563',
     marginBottom: 8,
@@ -852,7 +881,11 @@ const styles = StyleSheet.create({
     borderColor: '#e5e7eb',
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#f9fafb'
+    backgroundColor: '#f9fafb',
+    // Tablette kimlik kutusu orantısız büyümesin
+    width: '100%',
+    maxWidth: isTablet ? 460 : undefined,
+    alignSelf: isTablet ? 'center' : undefined
   },
   idCardPlaceholder: {
     alignItems: 'center',
@@ -929,7 +962,7 @@ const styles = StyleSheet.create({
     marginTop: 14
   },
   idCardActionText: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '600',
     color: '#6b7280'
   },
@@ -954,12 +987,12 @@ const styles = StyleSheet.create({
     borderRadius: 20
   },
   idCardOverlayBadgeText: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#16a34a'
   },
   kvkkText: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#6b7280',
     lineHeight: 16,
     marginBottom: 8
@@ -985,7 +1018,7 @@ const styles = StyleSheet.create({
     borderColor: palette.headerGradientStart
   },
   checkboxLabel: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#374151',
     flex: 1,
     fontWeight: '600'
@@ -1009,7 +1042,7 @@ const styles = StyleSheet.create({
   },
   submitButtonText: {
     color: '#1A1A1A',
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '700',
     letterSpacing: 0.5
   },
@@ -1035,7 +1068,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e5e7eb'
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: '#1f2937'
   },
@@ -1049,12 +1082,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF9E6'
   },
   branchItemName: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '600',
     color: '#111827'
   },
   branchItemCity: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#6b7280',
     marginTop: 2
   },
@@ -1062,7 +1095,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: '#9ca3af',
     padding: 24,
-    fontSize: 14
+    fontSize: fs(14)
   },
   // Camera modal styles
   cameraContainer: {
@@ -1096,12 +1129,12 @@ const styles = StyleSheet.create({
   },
   cameraTitle: {
     color: '#fff',
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700'
   },
   cameraHint: {
     color: 'rgba(255,255,255,0.7)',
-    fontSize: 14
+    fontSize: fs(14)
   },
   cameraMiddle: {
     flexDirection: 'row',
@@ -1219,6 +1252,7 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     backgroundColor: '#fff'
   },
-});
+  });
+};
 
 export default KYCFormScreen;

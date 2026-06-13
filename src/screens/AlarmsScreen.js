@@ -10,6 +10,7 @@ import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useResponsive } from '../hooks/useResponsive';
 
 const ALARMS_KEY = '@alarms';
 
@@ -24,6 +25,8 @@ const formatPrice = (value) => {
 
 const AlarmsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   const sidebarRef = useRef(null);
   const [alarms, setAlarms] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
@@ -265,29 +268,29 @@ const AlarmsScreen = ({ navigation }) => {
             );
           }}
           keyExtractor={item => item.id}
-          contentContainerStyle={{ padding: 16 }}
+          contentContainerStyle={[{ padding: 16 }, isTablet && { maxWidth: 720, alignSelf: 'center', width: '100%' }]}
         />
       )}
 
       {/* Bottom Tab Bar */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
         <TouchableOpacity style={styles.tabItem} onPress={goToHome}>
-          <FontAwesome5 name="home" size={20} color={palette.navInactive} />
+          <FontAwesome5 name="home" size={isTablet ? 26 : 20} color={palette.navInactive} />
           <Text style={styles.tabLabel}>Ana Sayfa</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openInstagram}>
-          <FontAwesome5 name="instagram" size={20} color="#E4405F" />
+          <FontAwesome5 name="instagram" size={isTablet ? 26 : 20} color="#E4405F" />
           <Text style={styles.tabLabel}>Instagram</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openTikTok}>
-          <FontAwesome5 name="tiktok" size={20} color="#000000" />
+          <FontAwesome5 name="tiktok" size={isTablet ? 26 : 20} color="#000000" />
           <Text style={styles.tabLabel}>TikTok</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openWebsite}>
-          <FontAwesome5 name="globe" size={20} color="#1E90FF" />
+          <FontAwesome5 name="globe" size={isTablet ? 26 : 20} color="#1E90FF" />
           <Text style={styles.tabLabel}>Web Sitesi</Text>
         </TouchableOpacity>
       </View>
@@ -519,7 +522,9 @@ const AlarmsScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: palette.screenBackground,
@@ -559,7 +564,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '600',
     color: '#333',
     textAlign: 'center',
@@ -567,7 +572,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   emptySubtitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
     textAlign: 'center',
     marginBottom: 30,
@@ -586,7 +591,7 @@ const styles = StyleSheet.create({
   },
   createButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '600',
     letterSpacing: 0.5,
   },
@@ -609,7 +614,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...typography.navLabel,
-    fontSize: 10,
+    fontSize: fs(10),
     fontWeight: '700',
     marginTop: 2,
     color: palette.navInactive,
@@ -646,7 +651,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   triggeredText: {
-    fontSize: 9,
+    fontSize: fs(9),
     fontWeight: '600',
     color: '#fff',
   },
@@ -664,7 +669,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   alarmName: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#1A1A1A',
     letterSpacing: 0.3,
@@ -676,12 +681,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   alarmPriceType: {
-    fontSize: 11,
+    fontSize: fs(11),
     fontWeight: '600',
     color: '#888',
   },
   alarmConditionText: {
-    fontSize: 11,
+    fontSize: fs(11),
     fontWeight: '600',
   },
   alarmPrices: {
@@ -693,14 +698,14 @@ const styles = StyleSheet.create({
     minWidth: 50,
   },
   alarmPriceLabel: {
-    fontSize: 9,
+    fontSize: fs(9),
     fontWeight: '600',
     color: '#888',
     marginBottom: 4,
     letterSpacing: 0.5,
   },
   alarmPriceValue: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#1A1A1A',
   },
@@ -739,7 +744,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#f0f0f0',
   },
   createModalTitle: {
-    fontSize: 20,
+    fontSize: fs(20),
     fontWeight: '600',
     color: '#333',
   },
@@ -749,7 +754,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   formLabel: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#333',
     marginBottom: 10,
@@ -769,7 +774,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#333',
   },
   searchClear: {
@@ -798,7 +803,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   priceListName: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#333',
     marginBottom: 2,
@@ -807,7 +812,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   priceListValues: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#888',
   },
   loadingContainer: {
@@ -815,7 +820,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
   },
   conditionContainer: {
@@ -840,7 +845,7 @@ const styles = StyleSheet.create({
     borderColor: palette.headerGradientStart,
   },
   conditionText: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '600',
     color: '#666',
   },
@@ -852,7 +857,7 @@ const styles = StyleSheet.create({
     borderColor: '#e0e0e0',
     borderRadius: 10,
     padding: 14,
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#333',
     backgroundColor: '#FFFFFF',
     marginBottom: 20,
@@ -883,7 +888,7 @@ const styles = StyleSheet.create({
   },
   createAlarmButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -903,14 +908,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   currentPriceLabel: {
-    fontSize: 11,
+    fontSize: fs(11),
     fontWeight: '600',
     color: '#888',
     marginBottom: 6,
     letterSpacing: 0.5,
   },
   currentPriceValue: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: palette.headerGradientStart,
   },
@@ -919,6 +924,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#d0d0d0',
     marginHorizontal: 10,
   },
-});
+  });
+};
 
 export default AlarmsScreen;

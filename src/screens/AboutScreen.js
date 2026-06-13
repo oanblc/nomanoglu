@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Image, Linking } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -7,9 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
+import { useResponsive } from '../hooks/useResponsive';
 
 const AboutScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   const sidebarRef = useRef(null);
 
   const openDrawer = () => {
@@ -101,22 +104,22 @@ const AboutScreen = ({ navigation }) => {
       {/* Bottom Tab Bar */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
         <TouchableOpacity style={styles.tabItem} onPress={goToHome}>
-          <FontAwesome5 name="home" size={20} color={palette.navInactive} />
+          <FontAwesome5 name="home" size={isTablet ? 26 : 20} color={palette.navInactive} />
           <Text style={styles.tabLabel}>Ana Sayfa</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openInstagram}>
-          <FontAwesome5 name="instagram" size={20} color="#E4405F" />
+          <FontAwesome5 name="instagram" size={isTablet ? 26 : 20} color="#E4405F" />
           <Text style={styles.tabLabel}>Instagram</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openTikTok}>
-          <FontAwesome5 name="tiktok" size={20} color="#000000" />
+          <FontAwesome5 name="tiktok" size={isTablet ? 26 : 20} color="#000000" />
           <Text style={styles.tabLabel}>TikTok</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openWebsite}>
-          <FontAwesome5 name="globe" size={20} color="#1E90FF" />
+          <FontAwesome5 name="globe" size={isTablet ? 26 : 20} color="#1E90FF" />
           <Text style={styles.tabLabel}>Web Sitesi</Text>
         </TouchableOpacity>
       </View>
@@ -127,7 +130,9 @@ const AboutScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
@@ -163,6 +168,9 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 24,
     paddingHorizontal: 16,
+    width: '100%',
+    maxWidth: isTablet ? 720 : undefined,
+    alignSelf: 'center',
   },
   sectionTitleContainer: {
     flexDirection: 'row',
@@ -176,7 +184,7 @@ const styles = StyleSheet.create({
     opacity: 0.2,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: '#333333',
     marginHorizontal: 12,
@@ -195,13 +203,13 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   aboutTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: palette.headerGradientStart,
     marginBottom: 10,
   },
   aboutText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#4b5563',
     lineHeight: 22,
     marginBottom: 20,
@@ -217,13 +225,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statNumber: {
-    fontSize: 28,
+    fontSize: fs(28),
     fontWeight: '700',
     color: palette.headerGradientStart,
     marginBottom: 4,
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#6b7280',
   },
   statDivider: {
@@ -249,11 +257,12 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...typography.navLabel,
-    fontSize: 10,
+    fontSize: fs(10),
     fontWeight: '700',
     marginTop: 2,
     color: palette.navInactive,
   },
-});
+  });
+};
 
 export default AboutScreen;
