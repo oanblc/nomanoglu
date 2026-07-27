@@ -1,0 +1,23 @@
+diff --git a/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift b/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift
+index e5d2579..09567b1 100644
+--- a/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift
++++ b/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift
+@@ -63,12 +63,15 @@ class NfcPassportReader: NSObject {
+       let customMessageHandler: (NFCViewDisplayMessage) -> String? = { displayMessage in
+         switch displayMessage {
+         case .requestPresentPassport:
+-          return "Hold your iPhone near an NFC-enabled ID Card / Passport."
++          return "Kimliği / pasaportu telefonun üst arkasına yaklaştırıp sabit tutun."
+         case .successfulRead:
+-          return "ID Card / Passport Successfully Read."
++          return "Kimlik başarıyla okundu."
++        case .authenticatingWithPassport(let progress):
++          let progressString = self.handleProgress(percentualProgress: progress)
++          return "Kimlik doğrulanıyor...\n\n\(progressString)"
+         case .readingDataGroupProgress(let dataGroup, let progress):
+           let progressString = self.handleProgress(percentualProgress: progress)
+-          let readingDataString = "Read Data"
++          let readingDataString = "Okunuyor:"
+           return "\(readingDataString) \(dataGroup) ...\n\(progressString)"
+         case .error(let error):
+           return error.errorDescription

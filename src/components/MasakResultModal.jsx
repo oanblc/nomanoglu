@@ -33,13 +33,16 @@ const MasakResultModal = ({ visible, result, source = 'check', queriedFullName =
     );
   }
 
-  const matched = result.matched || result.status === 'blocked';
+  const review = result.status === 'review';
+  const matched = result.matched || result.status === 'blocked' || review;
   const blocked = result.status === 'blocked' && source === 'submit';
 
   const matches = Array.isArray(result.matches) ? result.matches : [];
 
   // Durum rengi yalnızca küçük rozet + başlıkta kullanılır; kalan yüzey app rengi (beyaz/altın).
-  const header = matched
+  const header = review
+    ? { color: '#B45309', icon: 'user-clock', title: 'Yönetici İncelemesine Alındı', sub: 'Yalnız isim benzerliği bulundu (doğum tarihi kesin eşleşme vermedi). İşlem kaydedildi; yönetici onayı beklemektedir.' }
+    : matched
     ? blocked
       ? { color: '#B91C1C', icon: 'ban',        title: 'İşlem Engellendi', sub: 'Bu işlem MASAK yaptırım listesi nedeniyle engellendi ve denetim kaydına alındı. Lütfen yöneticinize danışın.' }
       : { color: '#DC2626', icon: 'shield-alt', title: 'Olası MASAK Eşleşmesi', sub: 'Bu isim/TCKN MASAK yaptırım listesinde eşleşme verdi. Form gönderilirse işlem engellenecektir.' }

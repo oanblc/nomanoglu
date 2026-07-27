@@ -9,6 +9,7 @@ import ContactScreen from '../screens/ContactScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import EmployeeLoginScreen from '../screens/EmployeeLoginScreen';
 import KYCFormScreen from '../screens/KYCFormScreen';
+import NFCTestScreen from '../screens/NFCTestScreen';
 
 const Stack = createStackNavigator();
 
@@ -50,6 +51,10 @@ const AppNavigator = () => {
       <Stack.Screen
         name="KYCForm"
         component={KYCFormScreen}
+      />
+      <Stack.Screen
+        name="NFCTest"
+        component={NFCTestScreen}
       />
     </Stack.Navigator>
   );
