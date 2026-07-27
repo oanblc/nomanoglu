@@ -7,7 +7,6 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -17,8 +16,7 @@ import MasakResultModal from '../components/MasakResultModal';
 import MrzScanner from '../components/MrzScanner';
 import DatePickerTR from '../components/DatePickerTR';
 import { useResponsive } from '../hooks/useResponsive';
-
-const EMPLOYEE_TOKEN_KEY = '@employee_token';
+import { getEmployeeToken as readEmployeeToken, clearEmployeeToken } from '../utils/employeeToken';
 
 // Bugünün tarihi GG.AA.YYYY biçiminde
 const todayTR = () => {
@@ -99,6 +97,17 @@ const KYCFormScreen = ({ navigation }) => {
   const cameraRef = useRef(null);
   const framePositionRef = useRef({ x: 0, y: 0, width: 0, height: 0 });
 
+  // Auth guard: token yoksa bu korumalı ekran hiç açılmasın, giriş ekranına dön.
+  useEffect(() => {
+    const guard = async () => {
+      const token = await readEmployeeToken();
+      if (!token) {
+        navigation.replace('EmployeeLogin');
+      }
+    };
+    guard();
+  }, []);
+
   useEffect(() => {
     const fetchBranches = async () => {
       try {
@@ -113,7 +122,7 @@ const KYCFormScreen = ({ navigation }) => {
   }, []);
 
   const getEmployeeToken = async () => {
-    return await AsyncStorage.getItem(EMPLOYEE_TOKEN_KEY);
+    return await readEmployeeToken();
   };
 
   // GG.AA.YYYY → YYYY-MM-DD (backend Date alanı için); geçersizse null
@@ -378,7 +387,7 @@ const KYCFormScreen = ({ navigation }) => {
         });
       } else if (response.status === 401) {
         setMasakResult(null);
-        await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
+        await clearEmployeeToken();
         navigation.replace('EmployeeLogin');
       } else {
         setMasakResult(null);
@@ -487,7 +496,7 @@ const KYCFormScreen = ({ navigation }) => {
         text: 'Çıkış Yap',
         style: 'destructive',
         onPress: async () => {
-          await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
+          await clearEmployeeToken();
           navigation.replace('EmployeeLogin');
         }
       }

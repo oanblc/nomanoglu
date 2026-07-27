@@ -6,11 +6,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { API_URL } from '../config';
-
-const EMPLOYEE_TOKEN_KEY = '@employee_token';
+import { getEmployeeToken, setEmployeeToken } from '../utils/employeeToken';
 
 const EmployeeLoginScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
@@ -21,7 +19,7 @@ const EmployeeLoginScreen = ({ navigation }) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const token = await AsyncStorage.getItem(EMPLOYEE_TOKEN_KEY);
+        const token = await getEmployeeToken();
         if (token) {
           navigation.replace('KYCForm');
         }
@@ -51,7 +49,7 @@ const EmployeeLoginScreen = ({ navigation }) => {
       const data = await response.json();
 
       if (data.success) {
-        await AsyncStorage.setItem(EMPLOYEE_TOKEN_KEY, data.token);
+        await setEmployeeToken(data.token);
         navigation.replace('KYCForm');
       } else {
         Alert.alert('Hata', data.message || 'Geçersiz şifre');
@@ -133,15 +131,6 @@ const EmployeeLoginScreen = ({ navigation }) => {
                 <Text style={styles.loginButtonText}>Giriş Yap</Text>
               </>
             )}
-          </TouchableOpacity>
-
-          {/* NFC POC — geliştirme testi, KYC entegrasyonu tamamlanınca kaldırılacak */}
-          <TouchableOpacity
-            style={styles.nfcTestLink}
-            onPress={() => navigation.navigate('NFCTest')}
-          >
-            <FontAwesome5 name="id-card" size={13} color="#9ca3af" style={{ marginRight: 6 }} />
-            <Text style={styles.nfcTestLinkText}>Kimlik Okut (Test)</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -247,18 +236,6 @@ const styles = StyleSheet.create({
   },
   loginButtonDisabled: {
     opacity: 0.7
-  },
-  nfcTestLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 18,
-    paddingVertical: 6,
-  },
-  nfcTestLinkText: {
-    fontSize: 13,
-    color: '#9ca3af',
-    fontWeight: '600',
   },
   loginButtonText: {
     color: '#1A1A1A',
