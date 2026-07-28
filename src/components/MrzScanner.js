@@ -11,6 +11,7 @@ import {
   NativeModules,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { palette } from '../../theme/colors';
@@ -18,6 +19,34 @@ import { parseMrzTD1 } from '../utils/mrz';
 
 const PRIMARY = palette.headerGradientStart;
 const DARK = '#1A1A1A';
+
+// Platforma göre OCR: iOS'ta Vision (VisionOcr native modülü), Android'de ML Kit.
+// İkisi de { available, recognize(uri) -> text } şeklinde normalize edilir.
+function getOcr() {
+  if (Platform.OS === 'ios') {
+    const mod = NativeModules.VisionOcr;
+    if (!mod?.recognize) return { available: false };
+    return {
+      available: true,
+      recognize: async (uri) => {
+        const res = await mod.recognize(uri);
+        return (res && res.text) || '';
+      },
+    };
+  }
+  try {
+    const TextRecognition = require('@react-native-ml-kit/text-recognition').default;
+    return {
+      available: true,
+      recognize: async (uri) => {
+        const res = await TextRecognition.recognize(uri);
+        return (res && res.text) || '';
+      },
+    };
+  } catch {
+    return { available: false };
+  }
+}
 
 // YYMMDD/tarih girişini YYYY-AA-GG'ye çevir (elle giriş için)
 function formatDateInput(text) {
@@ -32,6 +61,7 @@ function formatDateInput(text) {
 // OCR native modülü (VisionOcr) bu derlemede yoksa doğrudan elle girişe düşer.
 export default function MrzScanner({ visible, onClose, onScanned }) {
   const [permission, requestPermission] = useCameraPermissions();
+  const insets = useSafeAreaInsets();
   const cameraRef = useRef(null);
   const scanningRef = useRef(false);
   const [status, setStatus] = useState('MRZ satırlarını çerçeveye hizala');
@@ -60,8 +90,9 @@ export default function MrzScanner({ visible, onClose, onScanned }) {
     let cancelled = false;
     let attempts = 0;
 
-    // OCR native modülü bu derlemede yoksa boşuna dönme; net uyarı ver + elle girişe düş.
-    if (!NativeModules.VisionOcr?.recognize) {
+    // OCR modülü bu derlemede yoksa boşuna dönme; net uyarı ver + elle girişe düş.
+    const ocr = getOcr();
+    if (!ocr.available) {
       setStatus('OCR modülü bu derlemede yok — bilgileri elle girin');
       setShowManual(true);
       return;
@@ -86,8 +117,7 @@ export default function MrzScanner({ visible, onClose, onScanned }) {
                   [{ resize: { width: 1400 } }],
                   { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG }
                 );
-                const res = await NativeModules.VisionOcr.recognize(manip.uri);
-                text = (res && res.text) || '';
+                text = await ocr.recognize(manip.uri);
               } catch {
                 // yut, tekrar dene
               }
@@ -176,7 +206,7 @@ export default function MrzScanner({ visible, onClose, onScanned }) {
         </View>
 
         {!showManual ? (
-          <View style={styles.bottom}>
+          <View style={[styles.bottom, Platform.OS === 'android' && { paddingBottom: 24 + Math.max(insets.bottom, 32) }]}>
             <ActivityIndicator color="#FFFFFF" />
             <Text style={styles.status}>{status}</Text>
             <TouchableOpacity style={styles.manualLink} onPress={() => setShowManual(true)}>
@@ -184,7 +214,11 @@ export default function MrzScanner({ visible, onClose, onScanned }) {
             </TouchableOpacity>
           </View>
         ) : (
-          <ScrollView style={styles.manualPanel} contentContainerStyle={styles.manualContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.manualPanel}
+            contentContainerStyle={[styles.manualContent, Platform.OS === 'android' && { paddingBottom: 40 + Math.max(insets.bottom, 24) }]}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.manualTitle}>Elle MRZ Girişi</Text>
             <Text style={styles.manualDesc}>Tarama olmazsa kartın arkasındaki bilgileri gir.</Text>
             <TextInput

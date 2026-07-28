@@ -1,5 +1,6 @@
-// App Store'daki en güncel sürümü Apple'ın public iTunes Lookup API'siyle kontrol eder.
-// Yüklü sürüm daha eskiyse "güncelleyin" uyarısı gösterir (yumuşak — kapatılabilir).
+// Mağazadaki en güncel sürümü kontrol eder; yüklü sürüm daha eskiyse
+// "güncelleyin" uyarısı gösterir (yumuşak — kapatılabilir).
+// iOS: Apple iTunes Lookup API. Android: Play Store sayfasından sürüm ayıklama.
 import { Platform, Alert, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
@@ -31,42 +32,64 @@ function getCurrentVersion() {
   );
 }
 
+// iOS: iTunes Lookup — { latest, storeUrl } veya null
+async function fetchLatestIos() {
+  const res = await fetch(
+    `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&country=tr&_t=${Date.now()}`
+  );
+  const data = await res.json();
+  const info = data?.results?.[0];
+  if (!info?.version || !info?.trackViewUrl) return null;
+  return { latest: info.version, storeUrl: info.trackViewUrl };
+}
+
+// Android: Play Store'un resmi sürüm API'si yok; mağaza sayfasındaki
+// gömülü veriden sürümü ayıkla. Sayfa yapısı değişirse sessizce vazgeçer.
+async function fetchLatestAndroid() {
+  const res = await fetch(
+    `https://play.google.com/store/apps/details?id=${BUNDLE_ID}&hl=tr&gl=TR&_t=${Date.now()}`
+  );
+  if (!res.ok) return null; // uygulama henüz yayında değilse 404
+  const html = await res.text();
+  const match = /\[\[\["(\d+(?:\.\d+)+)"\]\]/.exec(html);
+  if (!match) return null;
+  return {
+    latest: match[1],
+    storeUrl: `https://play.google.com/store/apps/details?id=${BUNDLE_ID}`,
+  };
+}
+
 export async function checkForUpdate() {
   try {
-    // iTunes Lookup yalnızca iOS App Store için
-    if (Platform.OS !== 'ios') return;
-
     const current = getCurrentVersion();
     if (!current) return;
 
-    // _t ile Apple CDN önbelleğini bypass etmeye çalış
-    const res = await fetch(
-      `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&country=tr&_t=${Date.now()}`
-    );
-    const data = await res.json();
-    const info = data?.results?.[0];
-    if (!info?.version) return;
-
-    const latest = info.version;
-    const storeUrl = info.trackViewUrl;
-    if (!storeUrl || !isNewer(latest, current)) return;
+    const info = Platform.OS === 'ios' ? await fetchLatestIos() : await fetchLatestAndroid();
+    if (!info || !isNewer(info.latest, current)) return;
 
     // Kullanıcı bu sürüm için "Şimdi Değil" dediyse tekrar rahatsız etme
     const skipped = await AsyncStorage.getItem(SKIPPED_KEY);
-    if (skipped === latest) return;
+    if (skipped === info.latest) return;
 
     Alert.alert(
       'Güncelleme Mevcut',
-      `Uygulamanın yeni bir sürümü (${latest}) yayınlandı. En iyi deneyim için lütfen güncelleyin.`,
+      `Uygulamanın yeni bir sürümü (${info.latest}) yayınlandı. En iyi deneyim için lütfen güncelleyin.`,
       [
         {
           text: 'Şimdi Değil',
           style: 'cancel',
-          onPress: () => AsyncStorage.setItem(SKIPPED_KEY, latest).catch(() => {}),
+          onPress: () => AsyncStorage.setItem(SKIPPED_KEY, info.latest).catch(() => {}),
         },
         {
           text: 'Güncelle',
-          onPress: () => Linking.openURL(storeUrl).catch(() => {}),
+          onPress: () => {
+            // Önce Play uygulamasında açmayı dene; olmazsa tarayıcı
+            const marketUrl = `market://details?id=${BUNDLE_ID}`;
+            const open = Platform.OS === 'android'
+              ? Linking.openURL(marketUrl).catch(() => Linking.openURL(info.storeUrl))
+              : Linking.openURL(info.storeUrl);
+            open.catch(() => {});
+          },
         },
       ],
       { cancelable: true }

@@ -1,3 +1,37 @@
+diff --git a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt
+index 5da0006..9176c1c 100644
+--- a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt
++++ b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt
+@@ -32,7 +32,7 @@ class BitmapUtil(private val context: Context) {
+       val inputStream: InputStream = ByteArrayInputStream(buffer, 0, imageLength)
+       val bitmapImage = decodeImage(imageInfo.mimeType, inputStream)
+       image.bitmap = bitmapImage
+-      val base64Image = Base64.encodeToString(buffer, Base64.DEFAULT)
++      val base64Image = Base64.encodeToString(buffer, Base64.NO_WRAP)
+       image.base64 = base64Image
+     } catch (e: IOException) {
+       e.printStackTrace()
+@@ -134,6 +134,6 @@ class BitmapUtil(private val context: Context) {
+ fun Bitmap.toBase64(): String {
+   ByteArrayOutputStream().apply {
+     compress(Bitmap.CompressFormat.JPEG, 80, this)
+-    return Base64.encodeToString(toByteArray(), Base64.DEFAULT)
++    return Base64.encodeToString(toByteArray(), Base64.NO_WRAP)
+   }
+ }
+diff --git a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
+index 39b8b9f..48d9263 100644
+--- a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
++++ b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
+@@ -63,6 +63,7 @@ class NfcImageSerializer : JsonSerializer<NfcImage> {
+   ): JsonElement {
+     if (src == null) return JsonNull.INSTANCE
+ 
+-    return JsonPrimitive(src.base64)
++    // Ham çip verisi JPEG2000 olabilir; çözülmüş bitmap'i JPEG olarak gönder ki her yerde görüntülensin.
++    return JsonPrimitive(src.bitmap?.toBase64() ?: src.base64)
+   }
+ }
 diff --git a/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift b/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift
 index e5d2579..09567b1 100644
 --- a/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift

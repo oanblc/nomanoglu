@@ -89,6 +89,11 @@ const KYCFormScreen = ({ navigation }) => {
   // NFC kimlik okuma state
   const [nfcScannerOpen, setNfcScannerOpen] = useState(false);
   const [nfcReading, setNfcReading] = useState(false);
+  // Android NFC overlay durumu: waiting (kart bekleniyor) | reading (okunuyor) | done
+  const [nfcStage, setNfcStage] = useState('waiting');
+  const [nfcProgress, setNfcProgress] = useState(0);
+  const nfcProgressTimer = useRef(null);
+  const nfcCancelledRef = useRef(false);
 
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -391,7 +396,11 @@ const KYCFormScreen = ({ navigation }) => {
         navigation.replace('EmployeeLogin');
       } else {
         setMasakResult(null);
-        Alert.alert('Hata', data.message || 'Form gönderilemedi');
+        // Backend alan bazlı hata listesi döndürür; kullanıcı neyi düzelteceğini görsün.
+        const detail = Array.isArray(data.errors) && data.errors.length
+          ? '\n\n' + data.errors.map((e) => `• ${e.field}: ${e.message}`).join('\n')
+          : '';
+        Alert.alert('Hata', (data.message || 'Form gönderilemedi') + detail);
       }
     } catch (error) {
       console.error('Form gönderme hatası:', error);
@@ -414,11 +423,6 @@ const KYCFormScreen = ({ navigation }) => {
   const handleMrzScanned = async (mrz) => {
     setNfcScannerOpen(false);
 
-    if (Platform.OS !== 'ios') {
-      Alert.alert('Desteklenmiyor', 'NFC ile kimlik okuma şu an sadece iOS cihazlarda kullanılabilir.');
-      return;
-    }
-
     let NfcPassportReader;
     try {
       NfcPassportReader = require('react-native-nfc-passport-reader').default;
@@ -427,9 +431,43 @@ const KYCFormScreen = ({ navigation }) => {
       return;
     }
 
+    // Android'de NFC kapalıysa okuma sessizce bekler; önce kontrol edip ayarlara yönlendir.
+    if (Platform.OS === 'android') {
+      try {
+        const enabled = await NfcPassportReader.isNfcEnabled();
+        if (!enabled) {
+          Alert.alert('NFC Kapalı', 'Kimlik okumak için NFC açık olmalı.', [
+            { text: 'Vazgeç', style: 'cancel' },
+            { text: 'NFC Ayarları', onPress: () => NfcPassportReader.openNfcSettings() },
+          ]);
+          return;
+        }
+      } catch {
+        Alert.alert('Desteklenmiyor', 'Bu cihazda NFC bulunmuyor. Bilgileri elle girebilirsiniz.');
+        return;
+      }
+    }
+
+    // Android'de sistem NFC ekranı yok; iOS benzeri overlay için aşama + ilerleme takibi kur.
+    if (Platform.OS === 'android') {
+      nfcCancelledRef.current = false;
+      setNfcStage('waiting');
+      setNfcProgress(0);
+      NfcPassportReader.addOnTagDiscoveredListener(() => {
+        setNfcStage('reading');
+        // Kütüphane yüzde vermiyor; okuma süresine göre kestirimli ilerleme (90'da bekler, bitince 100)
+        if (!nfcProgressTimer.current) {
+          nfcProgressTimer.current = setInterval(() => {
+            setNfcProgress((p) => Math.min(90, p + Math.max(1, Math.round((92 - p) * 0.07))));
+          }, 250);
+        }
+      });
+    }
+
     setNfcReading(true);
     try {
-      const res = await NfcPassportReader.startReading({
+      // Kart okutulmazsa promise sonsuza dek bekler → 60 sn'de kes.
+      const reading = NfcPassportReader.startReading({
         bacKey: {
           documentNo: mrz.documentNumber.toUpperCase(),
           birthDate: mrz.birthDate,
@@ -437,6 +475,26 @@ const KYCFormScreen = ({ navigation }) => {
         },
         includeImages: true,
       });
+      const res = await (Platform.OS === 'android'
+        ? Promise.race([
+            reading,
+            new Promise((_, rejectFn) =>
+              setTimeout(() => {
+                try { NfcPassportReader.stopReading(); } catch {}
+                rejectFn(new Error('timeout'));
+              }, 60000)
+            ),
+          ])
+        : reading);
+
+      if (Platform.OS === 'android') {
+        if (nfcProgressTimer.current) { clearInterval(nfcProgressTimer.current); nfcProgressTimer.current = null; }
+        setNfcProgress(100);
+        setNfcStage('done');
+        // %100 + "Okundu ✓" kısa süre görünsün
+        await new Promise((r) => setTimeout(r, 700));
+      }
+
       const name = [res.firstName, res.lastName].filter(Boolean).join(' ').trim();
       if (name) setFullName(name);
       if (res.identityNo) setIdentityNumber(res.identityNo);
@@ -445,7 +503,11 @@ const KYCFormScreen = ({ navigation }) => {
       if (res.nationality) setNationality(res.nationality);
       if (res.documentNo) setDocumentNo(res.documentNo);
       if (res.expiryDate) setDocumentExpiry(isoToTR(res.expiryDate));
-      if (res.photo) setChipPhoto(`data:image/jpeg;base64,${res.photo}`);
+      // Foto alanı platforma göre farklı: iOS `photo`, Android `originalFacePhoto` (yamayla ikisi de JPEG).
+      // Olası satır sonlarını temizle — backend base64 doğrulaması boşluk kabul etmez.
+      const rawPhoto = res.photo || res.originalFacePhoto;
+      const photoB64 = (typeof rawPhoto === 'string' ? rawPhoto : rawPhoto?.base64)?.replace(/\s/g, '');
+      if (photoB64) setChipPhoto(`data:image/jpeg;base64,${photoB64}`);
       const chipBirthPlace = res.placeOfBirth || res.birthPlace;
       if (chipBirthPlace) setBirthPlace(chipBirthPlace);
       setDocumentType('TC Kimlik Kartı');
@@ -453,13 +515,31 @@ const KYCFormScreen = ({ navigation }) => {
         { text: 'Tamam', onPress: () => setTimeout(scrollToManualSection, 150) }
       ]);
     } catch (e) {
-      Alert.alert(
-        'Kart Okunamadı',
-        'Kimliği telefonun üst arkasına yaklaştırıp sabit tutarak tekrar deneyin veya bilgileri elle girin.'
-      );
+      if (!nfcCancelledRef.current) {
+        Alert.alert(
+          'Kart Okunamadı',
+          'Kimliği telefonun üst arkasına yaklaştırıp sabit tutarak tekrar deneyin veya bilgileri elle girin.'
+        );
+      }
     } finally {
+      if (Platform.OS === 'android') {
+        try { NfcPassportReader.removeListeners(); } catch {}
+        if (nfcProgressTimer.current) { clearInterval(nfcProgressTimer.current); nfcProgressTimer.current = null; }
+        setNfcStage('waiting');
+        setNfcProgress(0);
+      }
       setNfcReading(false);
     }
+  };
+
+  // Android overlay'deki Vazgeç: okumayı durdur, overlay'i kapat (60 sn'lik race reddi sessizce yutulur)
+  const cancelNfcRead = () => {
+    nfcCancelledRef.current = true;
+    try { require('react-native-nfc-passport-reader').default.stopReading(); } catch {}
+    if (nfcProgressTimer.current) { clearInterval(nfcProgressTimer.current); nfcProgressTimer.current = null; }
+    setNfcReading(false);
+    setNfcStage('waiting');
+    setNfcProgress(0);
   };
 
   const resetForm = () => {
@@ -533,7 +613,7 @@ const KYCFormScreen = ({ navigation }) => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, paddingBottom: insets.bottom }}
       >
-        <ScrollView ref={scrollRef} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: 30 }]}>
+        <ScrollView ref={scrollRef} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === 'android' ? 60 + Math.max(insets.bottom, 24) : 30 }]}>
          <View
            style={styles.formInner}
            onLayout={(e) => { layoutYs.current.formInner = e.nativeEvent.layout.y; }}
@@ -1081,6 +1161,48 @@ const KYCFormScreen = ({ navigation }) => {
         onScanned={handleMrzScanned}
       />
 
+      {/* Android çip okuma overlay'i — iOS'taki sistem NFC ekranının benzeri */}
+      {Platform.OS === 'android' && nfcReading && (
+        <View style={styles.nfcOverlay}>
+          <View style={[styles.nfcSheet, { paddingBottom: 40 + Math.max(insets.bottom, 16) }]}>
+            <View style={[styles.nfcIconCircle, nfcStage === 'done' && styles.nfcIconCircleDone]}>
+              {nfcStage === 'waiting' ? (
+                <FontAwesome5 name="id-card" size={30} color={palette.headerGradientStart} />
+              ) : nfcStage === 'reading' ? (
+                <ActivityIndicator size="large" color={palette.headerGradientStart} />
+              ) : (
+                <FontAwesome5 name="check" size={30} color="#16a34a" />
+              )}
+            </View>
+            <Text style={styles.nfcSheetTitle}>
+              {nfcStage === 'waiting' ? 'Okumaya Hazır'
+                : nfcStage === 'reading' ? 'Kimlik Okunuyor'
+                : 'Kimlik Okundu'}
+            </Text>
+            <Text style={styles.nfcSheetMsg}>
+              {nfcStage === 'waiting'
+                ? 'Kimliği telefonun üst arkasına yaklaştırın ve sabit tutun.'
+                : nfcStage === 'reading'
+                ? 'Kimlik bulundu — okuma bitene kadar kıpırdatmayın.'
+                : 'Bilgiler forma aktarılıyor…'}
+            </Text>
+            {nfcStage !== 'waiting' && (
+              <>
+                <View style={styles.nfcBarTrack}>
+                  <View style={[styles.nfcBarFill, { width: `${nfcProgress}%` }, nfcStage === 'done' && styles.nfcBarFillDone]} />
+                </View>
+                <Text style={styles.nfcBarPct}>%{nfcProgress}</Text>
+              </>
+            )}
+            {nfcStage !== 'done' && (
+              <TouchableOpacity style={styles.nfcCancelBtn} onPress={cancelNfcRead}>
+                <Text style={styles.nfcCancelText}>Vazgeç</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
+
     </View>
   );
 };
@@ -1303,6 +1425,81 @@ const makeStyles = (isTablet) => {
     fontSize: fs(14),
     fontWeight: '700',
     color: '#1f2937'
+  },
+  nfcOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+    zIndex: 2000
+  },
+  nfcSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 40,
+    alignItems: 'center'
+  },
+  nfcIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16
+  },
+  nfcIconCircleDone: {
+    backgroundColor: '#dcfce7'
+  },
+  nfcSheetTitle: {
+    fontSize: fs(18),
+    fontWeight: '800',
+    color: '#111827',
+    marginBottom: 6
+  },
+  nfcSheetMsg: {
+    fontSize: fs(14),
+    color: '#6b7280',
+    textAlign: 'center',
+    lineHeight: fs(20),
+    marginBottom: 18,
+    paddingHorizontal: 12
+  },
+  nfcBarTrack: {
+    alignSelf: 'stretch',
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#e5e7eb',
+    overflow: 'hidden'
+  },
+  nfcBarFill: {
+    height: '100%',
+    borderRadius: 4,
+    backgroundColor: palette.headerGradientStart
+  },
+  nfcBarFillDone: {
+    backgroundColor: '#16a34a'
+  },
+  nfcBarPct: {
+    fontSize: fs(13),
+    fontWeight: '700',
+    color: '#374151',
+    marginTop: 8
+  },
+  nfcCancelBtn: {
+    marginTop: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb'
+  },
+  nfcCancelText: {
+    fontSize: fs(14),
+    fontWeight: '700',
+    color: '#6b7280'
   },
   input: {
     borderWidth: 1,
