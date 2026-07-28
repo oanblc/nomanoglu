@@ -19,6 +19,35 @@ index 5da0006..9176c1c 100644
 +    return Base64.encodeToString(toByteArray(), Base64.NO_WRAP)
    }
  }
+diff --git a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt
+index 6021e5e..bafbe43 100644
+--- a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt
++++ b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt
+@@ -15,13 +15,22 @@ class DateUtil {
+     return date?.let { dateFormat.format(it) }
+   }
+ 
++  // DG11 fullDateOfBirth 8 haneli (yyyyMMdd) gelir; lenient parser 6 haneli
++  // kalıpla 19920809'u 2028-10-17'ye çevirir. Uzunluğa göre kalıp seç, lenient kapat.
++  private fun parseDigits(dateStr: String): Date? {
++    val pattern = if (dateStr.length == 8) "yyyyMMdd" else "yyMMdd"
++    val format = SimpleDateFormat(pattern)
++    format.isLenient = false
++    return format.parse(dateStr)
++  }
++
+   fun convertFromMrzDate(mrzDate: String): String? {
+-    val date = stringToDate(mrzDate, SimpleDateFormat("yyMMdd"))
++    val date = parseDigits(mrzDate)
+     return dateToString(date, SimpleDateFormat("yyyy-MM-dd"))
+   }
+ 
+   fun convertFromNfcDate(nfcDate: String): String? {
+-    val date = stringToDate(nfcDate, SimpleDateFormat("yyMMdd"))
++    val date = parseDigits(nfcDate)
+     return dateToString(date, SimpleDateFormat("yyyy-MM-dd"))
+   }
+ }
 diff --git a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
 index 39b8b9f..48d9263 100644
 --- a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
