@@ -10,6 +10,7 @@ import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useResponsive } from '../hooks/useResponsive';
 
 const FAVORITES_KEY = '@favorites';
 
@@ -29,7 +30,7 @@ const parseTurkishNumber = (str) => {
 };
 
 // Favori item component - fiyat değişim takibi için
-const FavoriteItem = ({ item, onRemove }) => {
+const FavoriteItem = ({ item, onRemove, styles }) => {
   const prevBuying = useRef(item.buying);
   const prevSelling = useRef(item.selling);
   const [buyingColor, setBuyingColor] = useState('#1A1A1A');
@@ -93,6 +94,8 @@ const FavoriteItem = ({ item, onRemove }) => {
 
 const FavoritesScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   const sidebarRef = useRef(null);
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [favorites, setFavorites] = useState([]);
@@ -193,7 +196,7 @@ const FavoritesScreen = ({ navigation }) => {
   };
 
   const renderFavoriteItem = ({ item }) => {
-    return <FavoriteItem item={item} onRemove={removeFavorite} />;
+    return <FavoriteItem item={item} onRemove={removeFavorite} styles={styles} />;
   };
 
   const renderEmpty = () => (
@@ -250,22 +253,22 @@ const FavoritesScreen = ({ navigation }) => {
       {/* Bottom Tab Bar - Same as other screens */}
       <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
         <TouchableOpacity style={styles.tabItem} onPress={goToHome}>
-          <FontAwesome5 name="home" size={20} color={palette.navInactive} />
+          <FontAwesome5 name="home" size={isTablet ? 26 : 20} color={palette.navInactive} />
           <Text style={styles.tabLabel}>Ana Sayfa</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openInstagram}>
-          <FontAwesome5 name="instagram" size={20} color="#E4405F" />
+          <FontAwesome5 name="instagram" size={isTablet ? 26 : 20} color="#E4405F" />
           <Text style={styles.tabLabel}>Instagram</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openTikTok}>
-          <FontAwesome5 name="tiktok" size={20} color="#000000" />
+          <FontAwesome5 name="tiktok" size={isTablet ? 26 : 20} color="#000000" />
           <Text style={styles.tabLabel}>TikTok</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openWebsite}>
-          <FontAwesome5 name="globe" size={20} color="#1E90FF" />
+          <FontAwesome5 name="globe" size={isTablet ? 26 : 20} color="#1E90FF" />
           <Text style={styles.tabLabel}>Web Sitesi</Text>
         </TouchableOpacity>
       </View>
@@ -325,7 +328,7 @@ const FavoritesScreen = ({ navigation }) => {
                       A: {price.buying} / S: {price.selling}
                     </Text>
                   </View>
-                  <FontAwesome5 name="plus-circle" size={20} color={palette.headerGradientStart} />
+                  <FontAwesome5 name="plus-circle" size={isTablet ? 26 : 20} color={palette.headerGradientStart} />
                 </TouchableOpacity>
               ))}
               {allPrices.length === 0 && (
@@ -348,7 +351,9 @@ const FavoritesScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: palette.screenBackground,
@@ -380,6 +385,9 @@ const styles = StyleSheet.create({
   },
   listContent: {
     flexGrow: 1,
+    width: '100%',
+    maxWidth: isTablet ? 720 : undefined,
+    alignSelf: 'center',
   },
   favoriteCard: {
     backgroundColor: '#FFFFFF',
@@ -404,7 +412,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   favoriteCode: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '700',
     color: '#1A1A1A',
     letterSpacing: 0.3,
@@ -418,14 +426,14 @@ const styles = StyleSheet.create({
     minWidth: 50,
   },
   priceLabel: {
-    fontSize: 9,
+    fontSize: fs(9),
     fontWeight: '600',
     color: '#888',
     marginBottom: 4,
     letterSpacing: 0.5,
   },
   priceValue: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#1A1A1A',
   },
@@ -452,14 +460,14 @@ const styles = StyleSheet.create({
     paddingTop: 100,
   },
   emptyTitle: {
-    fontSize: 20,
+    fontSize: fs(20),
     fontWeight: '600',
     color: '#333',
     marginTop: 20,
     marginBottom: 10,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
     textAlign: 'center',
     lineHeight: 22,
@@ -483,7 +491,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...typography.navLabel,
-    fontSize: 10,
+    fontSize: fs(10),
     fontWeight: '700',
     marginTop: 2,
     color: palette.navInactive,
@@ -508,7 +516,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#f0f0f0',
   },
   addModalTitle: {
-    fontSize: 20,
+    fontSize: fs(20),
     fontWeight: '600',
     color: '#333',
   },
@@ -527,7 +535,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#333',
   },
   searchClear: {
@@ -552,13 +560,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   priceListName: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#333',
     marginBottom: 2,
   },
   priceListValues: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#888',
   },
   loadingContainer: {
@@ -566,9 +574,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
   },
-});
+  });
+};
 
 export default FavoritesScreen;

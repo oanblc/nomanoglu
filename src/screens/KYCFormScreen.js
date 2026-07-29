@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity,
   StatusBar, Alert, ActivityIndicator, Image, Platform, KeyboardAvoidingView,
@@ -7,43 +7,93 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { palette, gradient } from '../../theme/colors';
 import { API_URL } from '../config';
 import MasakResultModal from '../components/MasakResultModal';
+import MrzScanner from '../components/MrzScanner';
+import DatePickerTR from '../components/DatePickerTR';
+import { useResponsive } from '../hooks/useResponsive';
+import { getEmployeeToken as readEmployeeToken, clearEmployeeToken } from '../utils/employeeToken';
 
-const EMPLOYEE_TOKEN_KEY = '@employee_token';
+// Bugünün tarihi GG.AA.YYYY biçiminde
+const todayTR = () => {
+  const n = new Date();
+  const d = String(n.getDate()).padStart(2, '0');
+  const m = String(n.getMonth() + 1).padStart(2, '0');
+  return `${d}.${m}.${n.getFullYear()}`;
+};
 
 const KYCFormScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  // Tablette fontları ve düzeni ölçekleyen stil fabrikası
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   // Form state
   const [fullName, setFullName] = useState('');
   const [identityNumber, setIdentityNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [occupation, setOccupation] = useState('');
   const [address, setAddress] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(todayTR()); // GG.AA.YYYY
   const [branchId, setBranchId] = useState('');
   const [transactionType, setTransactionType] = useState('alis');
   const [totalAmount, setTotalAmount] = useState('');
   const [details, setDetails] = useState('');
   const [additionalInfo] = useState('');
-  const [kvkkConsent, setKvkkConsent] = useState(false);
 
   const [idCardFront, setIdCardFront] = useState(null);
   const [idCardBack, setIdCardBack] = useState(null);
 
+  // Kimlik (çip) bilgileri — NFC ile otomatik dolar, elle de girilebilir
+  const [birthDate, setBirthDate] = useState('');
+  const [gender, setGender] = useState('');
+  const [nationality, setNationality] = useState('');
+  const [documentNo, setDocumentNo] = useState('');
+  const [documentExpiry, setDocumentExpiry] = useState('');
+  const [chipPhoto, setChipPhoto] = useState(null);
+
+  // MASAK kimlik tespiti ek alanları (anne/baba adı çipte yok, elle girilir)
+  const [birthPlace, setBirthPlace] = useState('');
+  const [motherName, setMotherName] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [documentType, setDocumentType] = useState('TC Kimlik Kartı');
+  const [email, setEmail] = useState('');
+
+  // Kimlik/pasaport görseli bölümü varsayılan kapalı — gerekirse açılır
+  const [showIdImages, setShowIdImages] = useState(false);
+
+  // İşlem tarihi takvim modalı
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  // NFC okuma sonrası "Elle Doldurulacak Bilgiler" bölümüne otomatik kaydırma.
+  // Konum, iç içe onLayout y'lerinin toplamıyla hesaplanır (Fabric'te measureLayout güvenilmez).
+  const scrollRef = useRef(null);
+  const layoutYs = useRef({ formInner: 0, personalCard: 0, manualDivider: 0 });
+
+  const scrollToManualSection = () => {
+    const { formInner, personalCard, manualDivider } = layoutYs.current;
+    const y = formInner + personalCard + manualDivider;
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
+  };
+
   // UI state
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [checking, setChecking] = useState(false);
   const [showBranchPicker, setShowBranchPicker] = useState(false);
-  // MASAK sonuç modalı
-  const [masakResult, setMasakResult] = useState(null); // { matched, status, score, matches[] }
-  const [masakSource, setMasakSource] = useState('check'); // 'check' | 'submit'
+  // MASAK sonuç modalı — 'Formu Gönder' akışına gömülü
+  const [masakResult, setMasakResult] = useState(null); // { matched, status: 'querying'|'cleared'|'blocked', score, matches[] }
+
+  // NFC kimlik okuma state
+  const [nfcScannerOpen, setNfcScannerOpen] = useState(false);
+  const [nfcReading, setNfcReading] = useState(false);
+  // Android NFC overlay durumu: waiting (kart bekleniyor) | reading (okunuyor) | done
+  const [nfcStage, setNfcStage] = useState('waiting');
+  const [nfcProgress, setNfcProgress] = useState(0);
+  const nfcProgressTimer = useRef(null);
+  const nfcCancelledRef = useRef(false);
 
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -51,6 +101,17 @@ const KYCFormScreen = ({ navigation }) => {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
   const framePositionRef = useRef({ x: 0, y: 0, width: 0, height: 0 });
+
+  // Auth guard: token yoksa bu korumalı ekran hiç açılmasın, giriş ekranına dön.
+  useEffect(() => {
+    const guard = async () => {
+      const token = await readEmployeeToken();
+      if (!token) {
+        navigation.replace('EmployeeLogin');
+      }
+    };
+    guard();
+  }, []);
 
   useEffect(() => {
     const fetchBranches = async () => {
@@ -66,7 +127,31 @@ const KYCFormScreen = ({ navigation }) => {
   }, []);
 
   const getEmployeeToken = async () => {
-    return await AsyncStorage.getItem(EMPLOYEE_TOKEN_KEY);
+    return await readEmployeeToken();
+  };
+
+  // GG.AA.YYYY → YYYY-MM-DD (backend Date alanı için); geçersizse null
+  const dateToIso = (tr) => {
+    const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(tr);
+    if (!match) return null;
+    const [, d, m, y] = match;
+    if (+m < 1 || +m > 12 || +d < 1 || +d > 31) return null;
+    return `${y}-${m}-${d}`;
+  };
+
+  // Serbest tarih girişini GG.AA.YYYY maskesine sok (sadece rakam + nokta)
+  const maskDateTR = (text) => {
+    const digits = text.replace(/\D/g, '').slice(0, 8);
+    const d = digits.slice(0, 2);
+    const m = digits.slice(2, 4);
+    const y = digits.slice(4, 8);
+    return [d, m, y].filter(Boolean).join('.');
+  };
+
+  // NFC'den gelen tarihi (YYYY-MM-DD) GG.AA.YYYY'ye çevir; farklıysa olduğu gibi bırak
+  const isoToTR = (s) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return match ? `${match[3]}.${match[2]}.${match[1]}` : s;
   };
 
   // Telefon numarası maskeleme: 0555 555 55 55
@@ -212,11 +297,16 @@ const KYCFormScreen = ({ navigation }) => {
   const validateForm = () => {
     if (!fullName.trim()) return 'İsim Soyisim zorunludur';
     if (!identityNumber.trim() || identityNumber.length !== 11) return 'TC/Vergi No 11 hane olmalıdır';
+    if (!birthDate.trim()) return 'Doğum tarihi zorunludur';
+    if (!/^\d{2}\.\d{2}\.\d{4}$/.test(birthDate)) return 'Doğum tarihi GG.AA.YYYY biçiminde olmalıdır';
+    if (!birthPlace.trim()) return 'Doğum yeri zorunludur';
+    if (!nationality.trim()) return 'Uyruk zorunludur';
+    if (!documentNo.trim()) return 'Belge seri no zorunludur';
     if (!phone.trim()) return 'Telefon zorunludur';
     if (!address.trim()) return 'Adres zorunludur';
     if (!branchId) return 'Şube seçimi zorunludur';
     if (!totalAmount || isNaN(parseTurkishAmount(totalAmount))) return 'Geçerli bir tutar girin';
-    if (!kvkkConsent) return 'KVKK onayı zorunludur';
+    if (!dateToIso(date)) return 'Tarih GG.AA.YYYY biçiminde olmalıdır';
     return null;
   };
 
@@ -228,9 +318,12 @@ const KYCFormScreen = ({ navigation }) => {
     }
 
     setLoading(true);
+    // Sorgu ekranını aç — backend /api/transactions içinde MASAK taraması yapar
+    setMasakResult({ status: 'querying' });
     try {
       const token = await getEmployeeToken();
       if (!token) {
+        setMasakResult(null);
         Alert.alert('Oturum Süresi Doldu', 'Lütfen tekrar giriş yapın');
         navigation.replace('EmployeeLogin');
         return;
@@ -248,29 +341,49 @@ const KYCFormScreen = ({ navigation }) => {
           phone: phone.trim(),
           occupation: occupation.trim(),
           address: address.trim(),
-          date,
+          date: dateToIso(date),
           branchId,
           transactionType,
           totalAmount: parseTurkishAmount(totalAmount),
           details: details.trim(),
           additionalInfo: additionalInfo.trim(),
-          kvkkConsent,
+          kvkkConsent: true,
           idCardFront: idCardFront || '',
-          idCardBack: idCardBack || ''
+          idCardBack: idCardBack || '',
+          birthDate,
+          gender,
+          nationality,
+          documentNo,
+          documentExpiry,
+          chipPhoto: chipPhoto || '',
+          birthPlace: birthPlace.trim(),
+          motherName: motherName.trim(),
+          fatherName: fatherName.trim(),
+          documentType,
+          email: email.trim()
         })
       });
 
       const data = await response.json();
 
-      if (data.success) {
-        Alert.alert(
-          'Başarılı',
-          'Müşteri tanı formu başarıyla gönderildi',
-          [{ text: 'Tamam', onPress: () => resetForm() }]
-        );
+      if (data.success && data.review) {
+        // Yalnız isim benzerliği — bloklanmadı, yönetici incelemesine alındı. Kayıt tutuldu.
+        setMasakResult({
+          matched: true,
+          status: 'review',
+          score: data.matches?.[0]?.score,
+          matches: data.matches || []
+        });
+      } else if (data.success) {
+        // Eşleşme yok — işlem kaydedildi. Yeşil 'temiz' mesajı; kapanışta form sıfırlanır.
+        setMasakResult({
+          matched: false,
+          status: 'cleared',
+          score: 0,
+          matches: []
+        });
       } else if (response.status === 403 && data.blocked) {
         // MASAK yaptırım eşleşmesi — işlem engellendi. Form sıfırlanmaz, modal açılır.
-        setMasakSource('submit');
         setMasakResult({
           matched: true,
           status: 'blocked',
@@ -278,71 +391,155 @@ const KYCFormScreen = ({ navigation }) => {
           matches: data.matches || []
         });
       } else if (response.status === 401) {
-        await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
+        setMasakResult(null);
+        await clearEmployeeToken();
         navigation.replace('EmployeeLogin');
       } else {
-        Alert.alert('Hata', data.message || 'Form gönderilemedi');
+        setMasakResult(null);
+        // Backend alan bazlı hata listesi döndürür; kullanıcı neyi düzelteceğini görsün.
+        const detail = Array.isArray(data.errors) && data.errors.length
+          ? '\n\n' + data.errors.map((e) => `• ${e.field}: ${e.message}`).join('\n')
+          : '';
+        Alert.alert('Hata', (data.message || 'Form gönderilemedi') + detail);
       }
     } catch (error) {
       console.error('Form gönderme hatası:', error);
+      setMasakResult(null);
       Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
     } finally {
       setLoading(false);
     }
   };
 
-  // MASAK ön sorgusu: işlem oluşturmadan ad/TCKN'yi yaptırım listesine karşı kontrol et
-  const handleMasakCheck = async () => {
-    if (!fullName.trim() && (!identityNumber.trim() || identityNumber.length !== 11)) {
-      Alert.alert('Eksik Bilgi', 'Sorgu için isim veya 11 haneli TC/Vergi No girin');
+  // Çipten gelen cinsiyet kodunu Türkçeye çevir
+  const formatGender = (g) => {
+    const v = (g || '').toString().toUpperCase();
+    if (v === 'M' || v === 'MALE' || v === 'E') return 'Erkek';
+    if (v === 'F' || v === 'FEMALE' || v === 'K') return 'Kadın';
+    return g;
+  };
+
+  // MRZ tarandıktan sonra NFC ile çipi okuyup formu doldur
+  const handleMrzScanned = async (mrz) => {
+    setNfcScannerOpen(false);
+
+    let NfcPassportReader;
+    try {
+      NfcPassportReader = require('react-native-nfc-passport-reader').default;
+    } catch {
+      Alert.alert('Hata', 'NFC modülü bu derlemede yok. Bilgileri elle girebilirsiniz.');
       return;
     }
-    setChecking(true);
-    try {
-      const token = await getEmployeeToken();
-      if (!token) {
-        Alert.alert('Oturum Süresi Doldu', 'Lütfen tekrar giriş yapın');
-        navigation.replace('EmployeeLogin');
+
+    // Android'de NFC kapalıysa okuma sessizce bekler; önce kontrol edip ayarlara yönlendir.
+    if (Platform.OS === 'android') {
+      try {
+        const enabled = await NfcPassportReader.isNfcEnabled();
+        if (!enabled) {
+          Alert.alert('NFC Kapalı', 'Kimlik okumak için NFC açık olmalı.', [
+            { text: 'Vazgeç', style: 'cancel' },
+            { text: 'NFC Ayarları', onPress: () => NfcPassportReader.openNfcSettings() },
+          ]);
+          return;
+        }
+      } catch {
+        Alert.alert('Desteklenmiyor', 'Bu cihazda NFC bulunmuyor. Bilgileri elle girebilirsiniz.');
         return;
       }
-      const response = await fetch(`${API_URL}/api/masak/check`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ fullName: fullName.trim(), identityNumber: identityNumber.trim() })
-      });
-      const data = await response.json();
-      if (response.status === 401) {
-        await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
-        navigation.replace('EmployeeLogin');
-        return;
-      }
-      if (data.success && data.matched) {
-        setMasakSource('check');
-        setMasakResult({
-          matched: true,
-          status: 'blocked',
-          score: data.score,
-          matches: data.matches || []
-        });
-      } else if (data.success) {
-        setMasakSource('check');
-        setMasakResult({
-          matched: false,
-          status: 'cleared',
-          score: 0,
-          matches: []
-        });
-      } else {
-        Alert.alert('Hata', data.message || 'Sorgu yapılamadı');
-      }
-    } catch (error) {
-      Alert.alert('Hata', 'Bağlantı hatası. Lütfen tekrar deneyin.');
-    } finally {
-      setChecking(false);
     }
+
+    // Android'de sistem NFC ekranı yok; iOS benzeri overlay için aşama + ilerleme takibi kur.
+    if (Platform.OS === 'android') {
+      nfcCancelledRef.current = false;
+      setNfcStage('waiting');
+      setNfcProgress(0);
+      NfcPassportReader.addOnTagDiscoveredListener(() => {
+        setNfcStage('reading');
+        // Kütüphane yüzde vermiyor; okuma süresine göre kestirimli ilerleme (90'da bekler, bitince 100)
+        if (!nfcProgressTimer.current) {
+          nfcProgressTimer.current = setInterval(() => {
+            setNfcProgress((p) => Math.min(90, p + Math.max(1, Math.round((92 - p) * 0.07))));
+          }, 250);
+        }
+      });
+    }
+
+    setNfcReading(true);
+    try {
+      // Kart okutulmazsa promise sonsuza dek bekler → 60 sn'de kes.
+      const reading = NfcPassportReader.startReading({
+        bacKey: {
+          documentNo: mrz.documentNumber.toUpperCase(),
+          birthDate: mrz.birthDate,
+          expiryDate: mrz.expiryDate,
+        },
+        includeImages: true,
+      });
+      const res = await (Platform.OS === 'android'
+        ? Promise.race([
+            reading,
+            new Promise((_, rejectFn) =>
+              setTimeout(() => {
+                try { NfcPassportReader.stopReading(); } catch {}
+                rejectFn(new Error('timeout'));
+              }, 60000)
+            ),
+          ])
+        : reading);
+
+      if (Platform.OS === 'android') {
+        if (nfcProgressTimer.current) { clearInterval(nfcProgressTimer.current); nfcProgressTimer.current = null; }
+        setNfcProgress(100);
+        setNfcStage('done');
+        // %100 + "Okundu ✓" kısa süre görünsün
+        await new Promise((r) => setTimeout(r, 700));
+      }
+
+      const name = [res.firstName, res.lastName].filter(Boolean).join(' ').trim();
+      if (name) setFullName(name);
+      if (res.identityNo) setIdentityNumber(res.identityNo);
+      if (res.birthDate) setBirthDate(isoToTR(res.birthDate));
+      if (res.gender) setGender(formatGender(res.gender));
+      if (res.nationality) setNationality(res.nationality);
+      if (res.documentNo) setDocumentNo(res.documentNo);
+      if (res.expiryDate) setDocumentExpiry(isoToTR(res.expiryDate));
+      // Foto alanı platforma göre farklı: iOS `photo`, Android `originalFacePhoto` (yamayla ikisi de JPEG).
+      // Olası satır sonlarını temizle — backend base64 doğrulaması boşluk kabul etmez.
+      const rawPhoto = res.photo || res.originalFacePhoto;
+      const photoB64 = (typeof rawPhoto === 'string' ? rawPhoto : rawPhoto?.base64)?.replace(/\s/g, '');
+      if (photoB64) setChipPhoto(`data:image/jpeg;base64,${photoB64}`);
+      const chipBirthPlace = res.placeOfBirth || res.birthPlace;
+      if (chipBirthPlace) setBirthPlace(chipBirthPlace);
+      setDocumentType('TC Kimlik Kartı');
+      Alert.alert('Kimlik Okundu', 'Kimlik bilgileri dolduruldu. Kalan alanları tamamlayın.', [
+        { text: 'Tamam', onPress: () => setTimeout(scrollToManualSection, 150) }
+      ]);
+    } catch (e) {
+      if (!nfcCancelledRef.current) {
+        Alert.alert(
+          'Kart Okunamadı',
+          'Kimliği telefonun üst arkasına yaklaştırıp sabit tutarak tekrar deneyin veya bilgileri elle girin.'
+        );
+      }
+    } finally {
+      if (Platform.OS === 'android') {
+        try { NfcPassportReader.removeListeners(); } catch {}
+        if (nfcProgressTimer.current) { clearInterval(nfcProgressTimer.current); nfcProgressTimer.current = null; }
+        setNfcStage('waiting');
+        setNfcProgress(0);
+      }
+      setNfcReading(false);
+    }
+  };
+
+  // Android overlay'deki Vazgeç: okumayı durdur, overlay'i kapat (60 sn'lik race reddi sessizce yutulur)
+  const cancelNfcRead = () => {
+    nfcCancelledRef.current = true;
+    try { require('react-native-nfc-passport-reader').default.stopReading(); } catch {}
+    if (nfcProgressTimer.current) { clearInterval(nfcProgressTimer.current); nfcProgressTimer.current = null; }
+    setNfcReading(false);
+    setNfcStage('waiting');
+    setNfcProgress(0);
   };
 
   const resetForm = () => {
@@ -351,14 +548,25 @@ const KYCFormScreen = ({ navigation }) => {
     setPhone('');
     setOccupation('');
     setAddress('');
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(todayTR());
     setBranchId('');
     setTotalAmount('');
     setDetails('');
     setTransactionType('alis');
-    setKvkkConsent(false);
     setIdCardFront(null);
     setIdCardBack(null);
+    setBirthDate('');
+    setGender('');
+    setNationality('');
+    setDocumentNo('');
+    setDocumentExpiry('');
+    setChipPhoto(null);
+    setBirthPlace('');
+    setMotherName('');
+    setFatherName('');
+    setDocumentType('TC Kimlik Kartı');
+    setEmail('');
+    setShowIdImages(false);
   };
 
   const handleLogout = async () => {
@@ -368,7 +576,7 @@ const KYCFormScreen = ({ navigation }) => {
         text: 'Çıkış Yap',
         style: 'destructive',
         onPress: async () => {
-          await AsyncStorage.removeItem(EMPLOYEE_TOKEN_KEY);
+          await clearEmployeeToken();
           navigation.replace('EmployeeLogin');
         }
       }
@@ -405,11 +613,34 @@ const KYCFormScreen = ({ navigation }) => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, paddingBottom: insets.bottom }}
       >
-        <ScrollView style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: 30 }]}>
+        <ScrollView ref={scrollRef} style={styles.scrollView} contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === 'android' ? 60 + Math.max(insets.bottom, 24) : 30 }]}>
+         <View
+           style={styles.formInner}
+           onLayout={(e) => { layoutYs.current.formInner = e.nativeEvent.layout.y; }}
+         >
 
           {/* Kişisel Bilgiler */}
-          <View style={styles.sectionCard}>
+          <View
+            style={styles.sectionCard}
+            onLayout={(e) => { layoutYs.current.personalCard = e.nativeEvent.layout.y; }}
+          >
             <Text style={styles.sectionTitle}>Kişisel Bilgiler</Text>
+
+            <TouchableOpacity
+              style={[styles.nfcReadButton, nfcReading && styles.nfcReadButtonDisabled]}
+              onPress={() => setNfcScannerOpen(true)}
+              disabled={nfcReading}
+              activeOpacity={0.85}
+            >
+              {nfcReading ? (
+                <ActivityIndicator size="small" color={palette.headerGradientStart} />
+              ) : (
+                <FontAwesome5 name="id-card" size={15} color={palette.headerGradientStart} />
+              )}
+              <Text style={styles.nfcReadButtonText}>
+                {nfcReading ? 'Çip okunuyor — kimliği telefona yaklaştırın' : 'Kimliği Okut (NFC)'}
+              </Text>
+            </TouchableOpacity>
 
             <Text style={styles.label}>İsim Soyisim / Ünvan *</Text>
             <TextInput
@@ -431,6 +662,139 @@ const KYCFormScreen = ({ navigation }) => {
               maxLength={11}
             />
 
+            <View style={styles.fieldRow}>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Doğum Tarihi *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="GG.AA.YYYY"
+                  placeholderTextColor="#9ca3af"
+                  keyboardType="number-pad"
+                  value={birthDate}
+                  onChangeText={(t) => setBirthDate(maskDateTR(t))}
+                />
+              </View>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Doğum Yeri *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="İl / İlçe"
+                  placeholderTextColor="#9ca3af"
+                  value={birthPlace}
+                  onChangeText={setBirthPlace}
+                />
+              </View>
+            </View>
+
+            <View style={styles.fieldRow}>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Cinsiyet</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Erkek / Kadın"
+                  placeholderTextColor="#9ca3af"
+                  value={gender}
+                  onChangeText={setGender}
+                />
+              </View>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Uyruk *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="TUR"
+                  placeholderTextColor="#9ca3af"
+                  value={nationality}
+                  onChangeText={setNationality}
+                />
+              </View>
+            </View>
+
+            <Text style={styles.label}>Belge Türü *</Text>
+            <View style={styles.docTypeRow}>
+              {['TC Kimlik Kartı', 'Pasaport', 'Diğer'].map((t) => (
+                <TouchableOpacity
+                  key={t}
+                  style={[styles.docTypeChip, documentType === t && styles.docTypeChipActive]}
+                  onPress={() => setDocumentType(t)}
+                >
+                  <Text style={[styles.docTypeChipText, documentType === t && styles.docTypeChipTextActive]}>
+                    {t}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.fieldRow}>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Belge Seri No *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="A12B34567"
+                  placeholderTextColor="#9ca3af"
+                  autoCapitalize="characters"
+                  value={documentNo}
+                  onChangeText={(t) => setDocumentNo(t.toUpperCase())}
+                />
+              </View>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Belge Son Geçerlilik</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="GG.AA.YYYY"
+                  placeholderTextColor="#9ca3af"
+                  keyboardType="number-pad"
+                  value={documentExpiry}
+                  onChangeText={(t) => setDocumentExpiry(maskDateTR(t))}
+                />
+              </View>
+            </View>
+
+            {chipPhoto && (
+              <View style={styles.chipPhotoRow}>
+                <Image source={{ uri: chipPhoto }} style={styles.chipPhotoImg} resizeMode="cover" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.chipPhotoTitle}>Çipten alınan fotoğraf</Text>
+                  <Text style={styles.chipPhotoDesc}>Kimlik çipindeki vesikalık forma eklendi.</Text>
+                </View>
+                <TouchableOpacity onPress={() => setChipPhoto(null)} style={styles.chipPhotoRemove}>
+                  <FontAwesome5 name="times" size={14} color="#9ca3af" />
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* ── Elle doldurulacak bilgiler ── */}
+            <View
+              style={styles.manualDivider}
+              onLayout={(e) => { layoutYs.current.manualDivider = e.nativeEvent.layout.y; }}
+            >
+              <FontAwesome5 name="pen" size={11} color="#9ca3af" />
+              <Text style={styles.manualDividerText}>Elle Doldurulacak Bilgiler</Text>
+              <View style={styles.manualDividerLine} />
+            </View>
+
+            <View style={styles.fieldRow}>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Anne Adı</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Anne adı"
+                  placeholderTextColor="#9ca3af"
+                  value={motherName}
+                  onChangeText={setMotherName}
+                />
+              </View>
+              <View style={styles.fieldCol}>
+                <Text style={styles.label}>Baba Adı</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Baba adı"
+                  placeholderTextColor="#9ca3af"
+                  value={fatherName}
+                  onChangeText={setFatherName}
+                />
+              </View>
+            </View>
+
             <Text style={styles.label}>Telefon No *</Text>
             <TextInput
               style={styles.input}
@@ -440,6 +804,17 @@ const KYCFormScreen = ({ navigation }) => {
               onChangeText={(text) => setPhone(formatPhone(text))}
               keyboardType="phone-pad"
               maxLength={14}
+            />
+
+            <Text style={styles.label}>E-posta</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="ornek@eposta.com (varsa)"
+              placeholderTextColor="#9ca3af"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={email}
+              onChangeText={setEmail}
             />
 
             <Text style={styles.label}>Meslek Bilgisi</Text>
@@ -463,11 +838,32 @@ const KYCFormScreen = ({ navigation }) => {
             />
           </View>
 
-          {/* Kimlik Görseli */}
+          {/* Kimlik / Pasaport Görseli — varsayılan kapalı, gerekirse açılır */}
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Kimlik Görseli</Text>
+            <TouchableOpacity
+              style={styles.collapseHeader}
+              onPress={() => setShowIdImages(!showIdImages)}
+              activeOpacity={0.7}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionTitle}>Kimlik / Pasaport Görseli</Text>
+                {!showIdImages && (
+                  <Text style={styles.collapseHint}>
+                    Gerekirse dokunup açın (örn. yabancı uyruklu müşteri, NFC okunamayan belge)
+                  </Text>
+                )}
+              </View>
+              <FontAwesome5
+                name={showIdImages ? 'chevron-up' : 'chevron-down'}
+                size={14}
+                color="#9ca3af"
+              />
+            </TouchableOpacity>
 
+            {showIdImages && (
+            <View style={styles.idSidesRow}>
             {/* Ön Yüz */}
+            <View style={styles.idSideCol}>
             <Text style={styles.idSideLabel}>Ön Yüz</Text>
             <TouchableOpacity style={styles.idCardButton} onPress={() => pickImage('front')}>
               {idCardFront ? (
@@ -502,9 +898,11 @@ const KYCFormScreen = ({ navigation }) => {
                 </View>
               )}
             </TouchableOpacity>
+            </View>
 
             {/* Arka Yüz */}
-            <Text style={[styles.idSideLabel, { marginTop: 14 }]}>Arka Yüz</Text>
+            <View style={styles.idSideCol}>
+            <Text style={styles.idSideLabel}>Arka Yüz</Text>
             <TouchableOpacity style={styles.idCardButton} onPress={() => pickImage('back')}>
               {idCardBack ? (
                 <View style={styles.idCardCaptured}>
@@ -537,6 +935,9 @@ const KYCFormScreen = ({ navigation }) => {
                 </View>
               )}
             </TouchableOpacity>
+            </View>
+            </View>
+            )}
           </View>
 
           {/* İşlem Bilgileri */}
@@ -562,13 +963,10 @@ const KYCFormScreen = ({ navigation }) => {
             </View>
 
             <Text style={styles.label}>Tarih *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="GG.AA.YYYY"
-              placeholderTextColor="#9ca3af"
-              value={date}
-              onChangeText={setDate}
-            />
+            <TouchableOpacity style={styles.dateField} onPress={() => setShowDatePicker(true)}>
+              <Text style={styles.dateFieldText}>{date}</Text>
+              <FontAwesome5 name="calendar-alt" size={16} color={palette.headerGradientStart} />
+            </TouchableOpacity>
 
             <Text style={styles.label}>Şube *</Text>
             <TouchableOpacity
@@ -604,44 +1002,7 @@ const KYCFormScreen = ({ navigation }) => {
 
           </View>
 
-          {/* KVKK Onayı */}
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>KVKK Açık Rıza Metni</Text>
-            <Text style={styles.kvkkText}>
-              6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamında; işbu Müşteri Tanı Formu üzerinde tarafımca beyan edilen kişisel verilerin (kimlik bilgileri, iletişim bilgileri ve ekli kimlik kartı görseli dâhil) doğru ve güncel olduğunu kabul ve beyan ederim.
-            </Text>
-            <Text style={styles.kvkkText}>
-              Söz konusu kişisel verilerimin; müşteri tanıma (KYC), yasal yükümlülüklerin yerine getirilmesi, mevzuata uyum, muhasebe ve denetim süreçlerinin yürütülmesi amaçlarıyla, KVKK'nın 5 ve 8'inci maddelerinde yer alan hukuki sebepler ve istisnalar kapsamında sınırlı ve ölçülü olmak kaydıyla paylaşılabileceğini bildiğimi ve bu hususta açık rıza verdiğimi kabul ederim.
-            </Text>
-
-            <TouchableOpacity
-              style={styles.checkboxRow}
-              onPress={() => setKvkkConsent(!kvkkConsent)}
-            >
-              <View style={[styles.checkbox, kvkkConsent && styles.checkboxChecked]}>
-                {kvkkConsent && <FontAwesome5 name="check" size={12} color="#FFFFFF" />}
-              </View>
-              <Text style={styles.checkboxLabel}>KVKK metnini okudum, anladım ve kabul ediyorum.</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* MASAK Ön Sorgu Butonu */}
-          <TouchableOpacity
-            style={[styles.masakButton, checking && styles.submitButtonDisabled]}
-            onPress={handleMasakCheck}
-            disabled={checking || loading}
-          >
-            {checking ? (
-              <ActivityIndicator size="small" color="#B91C1C" />
-            ) : (
-              <>
-                <FontAwesome5 name="shield-alt" size={15} color="#B91C1C" style={{ marginRight: 8 }} />
-                <Text style={styles.masakButtonText}>MASAK Sorgula</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* Gönder Butonu */}
+          {/* Gönder Butonu — MASAK taraması bu akışa gömülü */}
           <TouchableOpacity
             style={[styles.submitButton, loading && styles.submitButtonDisabled]}
             onPress={handleSubmit}
@@ -657,6 +1018,7 @@ const KYCFormScreen = ({ navigation }) => {
             )}
           </TouchableOpacity>
 
+         </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -769,21 +1131,86 @@ const KYCFormScreen = ({ navigation }) => {
         </View>
       </Modal>
 
-      {/* MASAK Sonuç Modalı (ön sorgu + bloke yanıtı) */}
+      {/* MASAK Sonuç Modalı — 'Formu Gönder' akışı (sorgulanıyor → temiz/bloke) */}
       <MasakResultModal
         visible={!!masakResult}
         result={masakResult}
-        source={masakSource}
+        source="submit"
         queriedFullName={fullName}
         queriedIdentity={identityNumber}
-        onClose={() => setMasakResult(null)}
+        onClose={() => {
+          // Temiz/inceleme: kayıt tutuldu, yeni müşteriye hazırla. Bloke: form korunur.
+          const saved = masakResult?.status === 'cleared' || masakResult?.status === 'review';
+          setMasakResult(null);
+          if (saved) resetForm();
+        }}
       />
+
+      {/* İşlem tarihi takvimi */}
+      <DatePickerTR
+        visible={showDatePicker}
+        value={date}
+        onSelect={setDate}
+        onClose={() => setShowDatePicker(false)}
+      />
+
+      {/* NFC kimlik okuma — önce MRZ (kamera/elle), sonra çip okuma */}
+      <MrzScanner
+        visible={nfcScannerOpen}
+        onClose={() => setNfcScannerOpen(false)}
+        onScanned={handleMrzScanned}
+      />
+
+      {/* Android çip okuma overlay'i — iOS'taki sistem NFC ekranının benzeri */}
+      {Platform.OS === 'android' && nfcReading && (
+        <View style={styles.nfcOverlay}>
+          <View style={[styles.nfcSheet, { paddingBottom: 40 + Math.max(insets.bottom, 16) }]}>
+            <View style={[styles.nfcIconCircle, nfcStage === 'done' && styles.nfcIconCircleDone]}>
+              {nfcStage === 'waiting' ? (
+                <FontAwesome5 name="id-card" size={30} color={palette.headerGradientStart} />
+              ) : nfcStage === 'reading' ? (
+                <ActivityIndicator size="large" color={palette.headerGradientStart} />
+              ) : (
+                <FontAwesome5 name="check" size={30} color="#16a34a" />
+              )}
+            </View>
+            <Text style={styles.nfcSheetTitle}>
+              {nfcStage === 'waiting' ? 'Okumaya Hazır'
+                : nfcStage === 'reading' ? 'Kimlik Okunuyor'
+                : 'Kimlik Okundu'}
+            </Text>
+            <Text style={styles.nfcSheetMsg}>
+              {nfcStage === 'waiting'
+                ? 'Kimliği telefonun üst arkasına yaklaştırın ve sabit tutun.'
+                : nfcStage === 'reading'
+                ? 'Kimlik bulundu — okuma bitene kadar kıpırdatmayın.'
+                : 'Bilgiler forma aktarılıyor…'}
+            </Text>
+            {nfcStage !== 'waiting' && (
+              <>
+                <View style={styles.nfcBarTrack}>
+                  <View style={[styles.nfcBarFill, { width: `${nfcProgress}%` }, nfcStage === 'done' && styles.nfcBarFillDone]} />
+                </View>
+                <Text style={styles.nfcBarPct}>%{nfcProgress}</Text>
+              </>
+            )}
+            {nfcStage !== 'done' && (
+              <TouchableOpacity style={styles.nfcCancelBtn} onPress={cancelNfcRead}>
+                <Text style={styles.nfcCancelText}>Vazgeç</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
 
     </View>
   );
 };
 
-const styles = StyleSheet.create({
+// Stil fabrikası: tablette fontları ×1.18 ölçekler (fs), içeriği ortalar.
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f3f4f6'
@@ -803,7 +1230,7 @@ const styles = StyleSheet.create({
     padding: 5
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: palette.headerText
   },
@@ -812,6 +1239,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16
+  },
+  // Tablette form içeriğini ortalanmış makul genişlikte tut
+  formInner: {
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: isTablet ? 760 : undefined
   },
   sectionCard: {
     backgroundColor: '#FFFFFF',
@@ -827,17 +1260,246 @@ const styles = StyleSheet.create({
     borderLeftColor: palette.headerGradientStart
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '700',
     color: '#1f2937',
     marginBottom: 12
   },
   label: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '600',
     color: '#374151',
     marginBottom: 6,
     marginTop: 8
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    gap: 10
+  },
+  fieldCol: {
+    flex: 1
+  },
+  chipPhotoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    padding: 10,
+    marginTop: 12
+  },
+  chipPhotoImg: {
+    width: 48,
+    height: 60,
+    borderRadius: 6,
+    backgroundColor: '#e5e7eb'
+  },
+  chipPhotoTitle: {
+    fontSize: fs(13),
+    fontWeight: '700',
+    color: '#1f2937'
+  },
+  chipPhotoDesc: {
+    fontSize: fs(11),
+    color: '#6b7280',
+    marginTop: 2
+  },
+  chipPhotoRemove: {
+    padding: 8
+  },
+  manualDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 18,
+    marginBottom: 4
+  },
+  manualDividerText: {
+    fontSize: fs(12),
+    fontWeight: '700',
+    color: '#9ca3af',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5
+  },
+  manualDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e5e7eb'
+  },
+  dateField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    backgroundColor: '#FFFFFF'
+  },
+  dateFieldText: {
+    fontSize: fs(15),
+    fontWeight: '600',
+    color: '#1f2937'
+  },
+  collapseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10
+  },
+  collapseHint: {
+    fontSize: fs(12),
+    color: '#9ca3af',
+    marginTop: -6,
+    marginBottom: 2
+  },
+  docTypeRow: {
+    flexDirection: 'row',
+    gap: 8
+  },
+  docTypeChip: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center'
+  },
+  docTypeChipActive: {
+    borderColor: palette.headerGradientStart,
+    backgroundColor: 'rgba(243,186,28,0.12)'
+  },
+  docTypeChipText: {
+    fontSize: fs(12),
+    fontWeight: '600',
+    color: '#6b7280'
+  },
+  docTypeChipTextActive: {
+    color: '#1f2937'
+  },
+  signatureHint: {
+    fontSize: fs(12),
+    color: '#6b7280',
+    marginBottom: 10
+  },
+  signatureBox: {
+    height: 180,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF'
+  },
+  signatureClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingVertical: 8
+  },
+  signatureClearText: {
+    fontSize: fs(13),
+    fontWeight: '600',
+    color: '#6b7280'
+  },
+  nfcReadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: palette.headerGradientStart,
+    borderRadius: 10,
+    paddingVertical: 12,
+    marginBottom: 10,
+    backgroundColor: 'rgba(243,186,28,0.08)'
+  },
+  nfcReadButtonDisabled: {
+    opacity: 0.6
+  },
+  nfcReadButtonText: {
+    fontSize: fs(14),
+    fontWeight: '700',
+    color: '#1f2937'
+  },
+  nfcOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+    zIndex: 2000
+  },
+  nfcSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 40,
+    alignItems: 'center'
+  },
+  nfcIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16
+  },
+  nfcIconCircleDone: {
+    backgroundColor: '#dcfce7'
+  },
+  nfcSheetTitle: {
+    fontSize: fs(18),
+    fontWeight: '800',
+    color: '#111827',
+    marginBottom: 6
+  },
+  nfcSheetMsg: {
+    fontSize: fs(14),
+    color: '#6b7280',
+    textAlign: 'center',
+    lineHeight: fs(20),
+    marginBottom: 18,
+    paddingHorizontal: 12
+  },
+  nfcBarTrack: {
+    alignSelf: 'stretch',
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#e5e7eb',
+    overflow: 'hidden'
+  },
+  nfcBarFill: {
+    height: '100%',
+    borderRadius: 4,
+    backgroundColor: palette.headerGradientStart
+  },
+  nfcBarFillDone: {
+    backgroundColor: '#16a34a'
+  },
+  nfcBarPct: {
+    fontSize: fs(13),
+    fontWeight: '700',
+    color: '#374151',
+    marginTop: 8
+  },
+  nfcCancelBtn: {
+    marginTop: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb'
+  },
+  nfcCancelText: {
+    fontSize: fs(14),
+    fontWeight: '700',
+    color: '#6b7280'
   },
   input: {
     borderWidth: 1,
@@ -845,7 +1507,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#111827',
     backgroundColor: '#f9fafb'
   },
@@ -865,11 +1527,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9fafb'
   },
   pickerText: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#111827'
   },
   pickerPlaceholder: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#9ca3af'
   },
   toggleRow: {
@@ -893,15 +1555,23 @@ const styles = StyleSheet.create({
     borderColor: palette.headerGradientStart
   },
   toggleBtnText: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '600',
     color: '#9ca3af'
   },
   toggleBtnTextActive: {
     color: '#1A1A1A'
   },
+  // Tablette Ön/Arka yüz yan yana; telefonda alt alta
+  idSidesRow: {
+    flexDirection: isTablet ? 'row' : 'column',
+    gap: 12
+  },
+  idSideCol: {
+    flex: isTablet ? 1 : undefined
+  },
   idSideLabel: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#4b5563',
     marginBottom: 8,
@@ -912,7 +1582,11 @@ const styles = StyleSheet.create({
     borderColor: '#e5e7eb',
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#f9fafb'
+    backgroundColor: '#f9fafb',
+    // Tablette kimlik kutusu orantısız büyümesin
+    width: '100%',
+    maxWidth: isTablet ? 460 : undefined,
+    alignSelf: isTablet ? 'center' : undefined
   },
   idCardPlaceholder: {
     alignItems: 'center',
@@ -989,7 +1663,7 @@ const styles = StyleSheet.create({
     marginTop: 14
   },
   idCardActionText: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '600',
     color: '#6b7280'
   },
@@ -1014,12 +1688,12 @@ const styles = StyleSheet.create({
     borderRadius: 20
   },
   idCardOverlayBadgeText: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#16a34a'
   },
   kvkkText: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#6b7280',
     lineHeight: 16,
     marginBottom: 8
@@ -1045,7 +1719,7 @@ const styles = StyleSheet.create({
     borderColor: palette.headerGradientStart
   },
   checkboxLabel: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#374151',
     flex: 1,
     fontWeight: '600'
@@ -1069,24 +1743,7 @@ const styles = StyleSheet.create({
   },
   submitButtonText: {
     color: '#1A1A1A',
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.5
-  },
-  masakButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1.5,
-    borderColor: '#FCA5A5',
-    borderRadius: 25,
-    paddingVertical: 14,
-    marginTop: 8
-  },
-  masakButtonText: {
-    color: '#B91C1C',
-    fontSize: 15,
+    fontSize: fs(16),
     fontWeight: '700',
     letterSpacing: 0.5
   },
@@ -1112,7 +1769,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e5e7eb'
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: '#1f2937'
   },
@@ -1126,12 +1783,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF9E6'
   },
   branchItemName: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '600',
     color: '#111827'
   },
   branchItemCity: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#6b7280',
     marginTop: 2
   },
@@ -1139,7 +1796,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: '#9ca3af',
     padding: 24,
-    fontSize: 14
+    fontSize: fs(14)
   },
   // Camera modal styles
   cameraContainer: {
@@ -1173,12 +1830,12 @@ const styles = StyleSheet.create({
   },
   cameraTitle: {
     color: '#fff',
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700'
   },
   cameraHint: {
     color: 'rgba(255,255,255,0.7)',
-    fontSize: 14
+    fontSize: fs(14)
   },
   cameraMiddle: {
     flexDirection: 'row',
@@ -1296,6 +1953,7 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     backgroundColor: '#fff'
   },
-});
+  });
+};
 
 export default KYCFormScreen;

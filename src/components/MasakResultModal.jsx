@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text, StyleSheet, Modal, ScrollView, TouchableOpacity, Dimensions, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIST_LABELS, UNKNOWN_LIST_LABEL, REASON_LABELS } from '../constants/masakLists';
@@ -10,7 +9,7 @@ const { height: SCREEN_H } = Dimensions.get('window');
 // MASAK eşleşme/temiz sonucunu gösteren tek modal.
 // Props:
 //   visible: bool
-//   result:  { matched: bool, status: 'blocked'|'cleared'|'error', score?, matches?: [...] }
+//   result:  { matched: bool, status: 'querying'|'blocked'|'cleared'|'error', score?, matches?: [...] }
 //   source:  'check' | 'submit' — başlık ve alt mesaj farklılaşıyor
 //   queriedFullName, queriedIdentity: çalışana ne sorguladığını göstermek için
 //   onClose: () => void
@@ -19,30 +18,50 @@ const MasakResultModal = ({ visible, result, source = 'check', queriedFullName =
 
   if (!result) return null;
 
-  const matched = result.matched || result.status === 'blocked';
+  // Sorgu sürerken: footer/kapatma yok, sade yükleniyor görünümü
+  if (result.status === 'querying') {
+    return (
+      <Modal visible={visible} transparent animationType="fade">
+        <View style={styles.backdrop}>
+          <View style={[styles.card, styles.queryingCard]}>
+            <ActivityIndicator size="large" color="#F3BA1C" />
+            <Text style={styles.queryingText}>MASAK sorgusu yapılıyor...</Text>
+            <Text style={styles.queryingSub}>Lütfen bekleyin, yaptırım listeleri kontrol ediliyor.</Text>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
+  const review = result.status === 'review';
+  const matched = result.matched || result.status === 'blocked' || review;
   const blocked = result.status === 'blocked' && source === 'submit';
 
   const matches = Array.isArray(result.matches) ? result.matches : [];
 
-  // Header görseli — bloke/eşleşme kırmızı, temiz yeşil
-  const header = matched
+  // Durum rengi yalnızca küçük rozet + başlıkta kullanılır; kalan yüzey app rengi (beyaz/altın).
+  const header = review
+    ? { color: '#B45309', icon: 'user-clock', title: 'Yönetici İncelemesine Alındı', sub: 'Yalnız isim benzerliği bulundu (doğum tarihi kesin eşleşme vermedi). İşlem kaydedildi; yönetici onayı beklemektedir.' }
+    : matched
     ? blocked
-      ? { gradient: ['#B91C1C', '#7F1D1D'], icon: 'ban',        title: '⛔ İşlem Engellendi', sub: 'Bu işlem MASAK yaptırım listesi nedeniyle engellendi ve denetim kaydına alındı. Lütfen yöneticinize danışın.' }
-      : { gradient: ['#DC2626', '#991B1B'], icon: 'shield-alt', title: 'Olası MASAK Eşleşmesi', sub: 'Bu isim/TCKN MASAK yaptırım listesinde eşleşme verdi. Form gönderilirse işlem engellenecektir.' }
-    : { gradient: ['#16A34A', '#15803D'], icon: 'check-circle', title: '✓ Temiz', sub: 'MASAK yaptırım listesinde eşleşme bulunamadı.' };
+      ? { color: '#B91C1C', icon: 'ban',        title: 'İşlem Engellendi', sub: 'Bu işlem MASAK yaptırım listesi nedeniyle engellendi ve denetim kaydına alındı. Lütfen yöneticinize danışın.' }
+      : { color: '#DC2626', icon: 'shield-alt', title: 'Olası MASAK Eşleşmesi', sub: 'Bu isim/TCKN MASAK yaptırım listesinde eşleşme verdi. Form gönderilirse işlem engellenecektir.' }
+    : { color: '#16A34A', icon: 'check-circle', title: 'Temiz', sub: 'MASAK yaptırım listesinde eşleşme bulunamadı. Form başarıyla kaydedildi.' };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={[styles.card, { maxHeight: SCREEN_H * 0.85, marginBottom: insets.bottom + 16, marginTop: insets.top + 16 }]}>
-          {/* Header */}
-          <LinearGradient colors={header.gradient} style={styles.header}>
-            <FontAwesome5 name={header.icon} size={28} color="#fff" />
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.headerTitle}>{header.title}</Text>
+          {/* Header — beyaz zemin, küçük renkli ikon rozeti */}
+          <View style={styles.header}>
+            <View style={[styles.iconBadge, { backgroundColor: header.color }]}>
+              <FontAwesome5 name={header.icon} size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 14 }}>
+              <Text style={[styles.headerTitle, { color: header.color }]}>{header.title}</Text>
               <Text style={styles.headerSub}>{header.sub}</Text>
             </View>
-          </LinearGradient>
+          </View>
 
           {/* Body */}
           <ScrollView style={styles.body} contentContainerStyle={{ paddingBottom: 8 }} showsVerticalScrollIndicator={true}>
@@ -100,8 +119,8 @@ const MasakResultModal = ({ visible, result, source = 'check', queriedFullName =
             )}
           </ScrollView>
 
-          {/* Footer */}
-          <TouchableOpacity style={[styles.footerBtn, { backgroundColor: matched ? '#B91C1C' : '#16A34A' }]} onPress={onClose}>
+          {/* Footer — app birincil aksiyon rengi (altın) */}
+          <TouchableOpacity style={styles.footerBtn} onPress={onClose}>
             <Text style={styles.footerBtnText}>{matched ? 'Anladım' : 'Tamam'}</Text>
           </TouchableOpacity>
         </View>
@@ -135,14 +154,32 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
+  queryingCard: {
+    paddingVertical: 36,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+  },
+  queryingText: { color: '#111827', fontSize: 16, fontWeight: '700', marginTop: 18, textAlign: 'center' },
+  queryingSub:  { color: '#6B7280', fontSize: 13, marginTop: 8, textAlign: 'center', lineHeight: 18 },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,
-    paddingVertical: 18,
+    paddingTop: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
-  headerTitle: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  headerSub:   { color: '#FEF2F2', fontSize: 12, marginTop: 4, lineHeight: 16 },
+  iconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 17, fontWeight: '700' },
+  headerSub:   { color: '#6B7280', fontSize: 12, marginTop: 4, lineHeight: 16 },
 
   body: { paddingHorizontal: 18, paddingTop: 14 },
 
@@ -194,11 +231,12 @@ const styles = StyleSheet.create({
   noDetail: { color: '#6B7280', fontSize: 13, fontStyle: 'italic', textAlign: 'center', marginVertical: 16 },
 
   footerBtn: {
-    paddingVertical: 14,
+    backgroundColor: '#F3BA1C',
+    paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  footerBtnText: { color: '#fff', fontSize: 15, fontWeight: '700', letterSpacing: 0.5 },
+  footerBtnText: { color: '#1A1A1A', fontSize: 15, fontWeight: '700', letterSpacing: 0.5 },
 });
 
 export default MasakResultModal;

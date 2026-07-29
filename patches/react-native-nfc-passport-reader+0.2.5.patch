@@ -1,0 +1,86 @@
+diff --git a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt
+index 5da0006..9176c1c 100644
+--- a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt
++++ b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/BitmapUtil.kt
+@@ -32,7 +32,7 @@ class BitmapUtil(private val context: Context) {
+       val inputStream: InputStream = ByteArrayInputStream(buffer, 0, imageLength)
+       val bitmapImage = decodeImage(imageInfo.mimeType, inputStream)
+       image.bitmap = bitmapImage
+-      val base64Image = Base64.encodeToString(buffer, Base64.DEFAULT)
++      val base64Image = Base64.encodeToString(buffer, Base64.NO_WRAP)
+       image.base64 = base64Image
+     } catch (e: IOException) {
+       e.printStackTrace()
+@@ -134,6 +134,6 @@ class BitmapUtil(private val context: Context) {
+ fun Bitmap.toBase64(): String {
+   ByteArrayOutputStream().apply {
+     compress(Bitmap.CompressFormat.JPEG, 80, this)
+-    return Base64.encodeToString(toByteArray(), Base64.DEFAULT)
++    return Base64.encodeToString(toByteArray(), Base64.NO_WRAP)
+   }
+ }
+diff --git a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt
+index 6021e5e..bafbe43 100644
+--- a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt
++++ b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/DateUtil.kt
+@@ -15,13 +15,22 @@ class DateUtil {
+     return date?.let { dateFormat.format(it) }
+   }
+ 
++  // DG11 fullDateOfBirth 8 haneli (yyyyMMdd) gelir; lenient parser 6 haneli
++  // kalıpla 19920809'u 2028-10-17'ye çevirir. Uzunluğa göre kalıp seç, lenient kapat.
++  private fun parseDigits(dateStr: String): Date? {
++    val pattern = if (dateStr.length == 8) "yyyyMMdd" else "yyMMdd"
++    val format = SimpleDateFormat(pattern)
++    format.isLenient = false
++    return format.parse(dateStr)
++  }
++
+   fun convertFromMrzDate(mrzDate: String): String? {
+-    val date = stringToDate(mrzDate, SimpleDateFormat("yyMMdd"))
++    val date = parseDigits(mrzDate)
+     return dateToString(date, SimpleDateFormat("yyyy-MM-dd"))
+   }
+ 
+   fun convertFromNfcDate(nfcDate: String): String? {
+-    val date = stringToDate(nfcDate, SimpleDateFormat("yyMMdd"))
++    val date = parseDigits(nfcDate)
+     return dateToString(date, SimpleDateFormat("yyyy-MM-dd"))
+   }
+ }
+diff --git a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
+index 39b8b9f..48d9263 100644
+--- a/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
++++ b/node_modules/react-native-nfc-passport-reader/android/src/main/java/com/nfcpassportreader/utils/JsonHelper.kt
+@@ -63,6 +63,7 @@ class NfcImageSerializer : JsonSerializer<NfcImage> {
+   ): JsonElement {
+     if (src == null) return JsonNull.INSTANCE
+ 
+-    return JsonPrimitive(src.base64)
++    // Ham çip verisi JPEG2000 olabilir; çözülmüş bitmap'i JPEG olarak gönder ki her yerde görüntülensin.
++    return JsonPrimitive(src.bitmap?.toBase64() ?: src.base64)
+   }
+ }
+diff --git a/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift b/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift
+index e5d2579..09567b1 100644
+--- a/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift
++++ b/node_modules/react-native-nfc-passport-reader/ios/NfcPassportReader.swift
+@@ -63,12 +63,15 @@ class NfcPassportReader: NSObject {
+       let customMessageHandler: (NFCViewDisplayMessage) -> String? = { displayMessage in
+         switch displayMessage {
+         case .requestPresentPassport:
+-          return "Hold your iPhone near an NFC-enabled ID Card / Passport."
++          return "Kimliği / pasaportu telefonun üst arkasına yaklaştırıp sabit tutun."
+         case .successfulRead:
+-          return "ID Card / Passport Successfully Read."
++          return "Kimlik başarıyla okundu."
++        case .authenticatingWithPassport(let progress):
++          let progressString = self.handleProgress(percentualProgress: progress)
++          return "Kimlik doğrulanıyor...\n\n\(progressString)"
+         case .readingDataGroupProgress(let dataGroup, let progress):
+           let progressString = self.handleProgress(percentualProgress: progress)
+-          let readingDataString = "Read Data"
++          let readingDataString = "Okunuyor:"
+           return "\(readingDataString) \(dataGroup) ...\n\(progressString)"
+         case .error(let error):
+           return error.errorDescription

@@ -16,7 +16,7 @@ const BottomTabNavigator = () => {
   // Tabletta tab bar daha hafif büyütülür; ikon/label aşırı küçük görünmesin diye.
   const tabBarHeight = (isTablet ? 76 : 60) + insets.bottom;
   const labelFontSize = isTablet ? 13 : 10;
-  const iconSize = isTablet ? 24 : 20;
+  const iconSize = isTablet ? 26 : 20;
   const itemMinWidth = isTablet ? 120 : 70;
   const verticalPad = isTablet ? 12 : 8;
 

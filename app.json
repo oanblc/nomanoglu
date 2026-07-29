@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nomanoğlu Altın",
     "slug": "nomanoglu-altin",
-    "version": "1.2",
+    "version": "1.6",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,7 +15,21 @@
     "ios": {
       "supportsTablet": true,
       "requireFullScreen": false,
-      "bundleIdentifier": "com.nomanoglu.altin"
+      "bundleIdentifier": "com.nomanoglu.altin",
+      "buildNumber": "3",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NFCReaderUsageDescription": "Kimlik kartınızdaki bilgileri okumak için NFC kullanılır.",
+        "com.apple.developer.nfc.readersession.iso7816.select-identifiers": [
+          "A0000002471001",
+          "A0000002472001"
+        ]
+      },
+      "entitlements": {
+        "com.apple.developer.nfc.readersession.formats": [
+          "TAG"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +37,8 @@
         "backgroundColor": "#1e3a5f"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.nomanoglu.altin"
+      "package": "com.nomanoglu.altin",
+      "versionCode": 11
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,12 +57,14 @@
         {
           "cameraPermission": "Kimlik belgesi taraması için kamera erişimi gereklidir"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "extra": {
       "eas": {
-        "projectId": "your-project-id"
+        "projectId": "9acf7b1a-30ba-46ba-a5f5-5770d3f16ea2"
       }
-    }
+    },
+    "owner": "oanblc"
   }
 }
