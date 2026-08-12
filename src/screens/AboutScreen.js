@@ -11,8 +11,8 @@ import { useResponsive } from '../hooks/useResponsive';
 
 const AboutScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-  const { isTablet } = useResponsive();
-  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
+  const { isTablet, isLandscape } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet, isLandscape), [isTablet, isLandscape]);
   const sidebarRef = useRef(null);
 
   const openDrawer = () => {
@@ -130,7 +130,7 @@ const AboutScreen = ({ navigation }) => {
   );
 };
 
-const makeStyles = (isTablet) => {
+const makeStyles = (isTablet, isLandscape) => {
   const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
   return StyleSheet.create({
   container: {
@@ -169,7 +169,8 @@ const makeStyles = (isTablet) => {
     marginTop: 24,
     paddingHorizontal: 16,
     width: '100%',
-    maxWidth: isTablet ? 720 : undefined,
+    // Tablet dikeyde 720 ile ortala; yatayda tam genişlik
+    maxWidth: isTablet && !isLandscape ? 720 : undefined,
     alignSelf: 'center',
   },
   sectionTitleContainer: {

@@ -94,8 +94,8 @@ const FavoriteItem = ({ item, onRemove, styles }) => {
 
 const FavoritesScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-  const { isTablet } = useResponsive();
-  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
+  const { isTablet, isLandscape } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet, isLandscape), [isTablet, isLandscape]);
   const sidebarRef = useRef(null);
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [favorites, setFavorites] = useState([]);
@@ -351,7 +351,7 @@ const FavoritesScreen = ({ navigation }) => {
   );
 };
 
-const makeStyles = (isTablet) => {
+const makeStyles = (isTablet, isLandscape) => {
   const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
   return StyleSheet.create({
   container: {
@@ -386,8 +386,6 @@ const makeStyles = (isTablet) => {
   listContent: {
     flexGrow: 1,
     width: '100%',
-    maxWidth: isTablet ? 720 : undefined,
-    alignSelf: 'center',
   },
   favoriteCard: {
     backgroundColor: '#FFFFFF',
@@ -404,7 +402,8 @@ const makeStyles = (isTablet) => {
   favoriteCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    // Tablet yatayda satırlar daha ferah (Alarmlar ile aynı)
+    paddingVertical: isTablet && isLandscape ? 24 : 12,
     paddingHorizontal: 14,
   },
   favoriteInfo: {
@@ -496,16 +495,19 @@ const makeStyles = (isTablet) => {
     marginTop: 2,
     color: palette.navInactive,
   },
+  // Tablette alttan açılan tam genişlik sayfa yerine ortalanmış diyalog
   addModalContainer: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
+    justifyContent: isTablet ? 'center' : 'flex-end',
+    ...(isTablet ? { alignItems: 'center', padding: 24 } : null),
   },
   addModalContent: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '70%',
+    ...(isTablet ? { borderRadius: 20, maxWidth: 560, width: '100%' } : null),
   },
   addModalHeader: {
     flexDirection: 'row',

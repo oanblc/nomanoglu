@@ -1747,18 +1747,20 @@ const makeStyles = (isTablet) => {
     fontWeight: '700',
     letterSpacing: 0.5
   },
-  // Modal styles
+  // Modal styles — tablette alttan sayfa yerine ortalanmış diyalog
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end'
+    justifyContent: isTablet ? 'center' : 'flex-end',
+    ...(isTablet ? { alignItems: 'center', padding: 24 } : null)
   },
   modalContent: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '70%',
-    paddingBottom: 30
+    paddingBottom: 30,
+    ...(isTablet ? { borderRadius: 20, maxWidth: 560, width: '100%' } : null)
   },
   modalHeader: {
     flexDirection: 'row',

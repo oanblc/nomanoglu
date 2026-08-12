@@ -25,8 +25,8 @@ const formatPrice = (value) => {
 
 const AlarmsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-  const { isTablet } = useResponsive();
-  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
+  const { isTablet, isLandscape } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet, isLandscape), [isTablet, isLandscape]);
   const sidebarRef = useRef(null);
   const [alarms, setAlarms] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
@@ -268,7 +268,7 @@ const AlarmsScreen = ({ navigation }) => {
             );
           }}
           keyExtractor={item => item.id}
-          contentContainerStyle={[{ padding: 16 }, isTablet && { maxWidth: 720, alignSelf: 'center', width: '100%' }]}
+          contentContainerStyle={{ padding: 16 }}
         />
       )}
 
@@ -522,7 +522,7 @@ const AlarmsScreen = ({ navigation }) => {
   );
 };
 
-const makeStyles = (isTablet) => {
+const makeStyles = (isTablet, isLandscape) => {
   const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
   return StyleSheet.create({
   container: {
@@ -661,7 +661,8 @@ const makeStyles = (isTablet) => {
   alarmCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    // Tablet yatayda satırlar daha ferah
+    paddingVertical: isTablet && isLandscape ? 24 : 12,
     paddingHorizontal: 14,
   },
   alarmInfo: {
@@ -724,16 +725,19 @@ const makeStyles = (isTablet) => {
     alignItems: 'center',
     marginLeft: 12,
   },
+  // Tablette alttan açılan tam genişlik sayfa yerine ortalanmış diyalog
   createModalContainer: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
+    justifyContent: isTablet ? 'center' : 'flex-end',
+    ...(isTablet ? { alignItems: 'center', padding: 24 } : null),
   },
   createModalContent: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     height: '80%',
+    ...(isTablet ? { borderRadius: 20, maxWidth: 560, width: '100%' } : null),
   },
   createModalHeader: {
     flexDirection: 'row',

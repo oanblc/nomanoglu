@@ -9,6 +9,7 @@ import { useWebSocket } from '../hooks/useWebSocket';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
+import { useResponsive } from '../hooks/useResponsive';
 
 
 // Initial placeholder - Backend'den yüklenecek
@@ -17,7 +18,12 @@ const INITIAL_DATA = [];
 const MarketsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const { prices, isConnected } = useWebSocket();
+  const { isTablet } = useResponsive();
   const sidebarRef = useRef(null);
+  // Tablet: alt bar BottomTabNavigator ile aynı ölçülerde büyütülür
+  const tabIconSize = isTablet ? 26 : 20;
+  const tabLabelSize = isTablet ? 13 : 10;
+  const tabPadV = isTablet ? 12 : 8;
 
   // Backend'den gelen fiyatları kullan (useWebSocket zaten formatlamış)
   const displayData = useMemo(() => {
@@ -88,29 +94,29 @@ const MarketsScreen = ({ navigation }) => {
 
       {/* Price List - No Header/Slider */}
       <View style={styles.priceListContainer}>
-        <PriceList data={displayData} topRates={[]} showHeader={false} navigation={navigation} />
+        <PriceList data={displayData} topRates={[]} showHeader={false} navigation={navigation} panel />
       </View>
 
       {/* Bottom Tab Bar - Same as HomeScreen */}
-      <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
-        <TouchableOpacity style={styles.tabItem} onPress={goToHome}>
-          <FontAwesome5 name="home" size={20} color={palette.navInactive} />
-          <Text style={styles.tabLabel}>Ana Sayfa</Text>
+      <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : tabPadV }]}>
+        <TouchableOpacity style={[styles.tabItem, { paddingVertical: tabPadV }]} onPress={goToHome}>
+          <FontAwesome5 name="home" size={tabIconSize} color={palette.navInactive} />
+          <Text style={[styles.tabLabel, { fontSize: tabLabelSize }]}>Ana Sayfa</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.tabItem} onPress={openInstagram}>
-          <FontAwesome5 name="instagram" size={20} color="#E4405F" />
-          <Text style={styles.tabLabel}>Instagram</Text>
+        <TouchableOpacity style={[styles.tabItem, { paddingVertical: tabPadV }]} onPress={openInstagram}>
+          <FontAwesome5 name="instagram" size={tabIconSize} color="#E4405F" />
+          <Text style={[styles.tabLabel, { fontSize: tabLabelSize }]}>Instagram</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.tabItem} onPress={openTikTok}>
-          <FontAwesome5 name="tiktok" size={20} color="#000000" />
-          <Text style={styles.tabLabel}>TikTok</Text>
+        <TouchableOpacity style={[styles.tabItem, { paddingVertical: tabPadV }]} onPress={openTikTok}>
+          <FontAwesome5 name="tiktok" size={tabIconSize} color="#000000" />
+          <Text style={[styles.tabLabel, { fontSize: tabLabelSize }]}>TikTok</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.tabItem} onPress={openWebsite}>
-          <FontAwesome5 name="globe" size={20} color="#1E90FF" />
-          <Text style={styles.tabLabel}>Web Sitesi</Text>
+        <TouchableOpacity style={[styles.tabItem, { paddingVertical: tabPadV }]} onPress={openWebsite}>
+          <FontAwesome5 name="globe" size={tabIconSize} color="#1E90FF" />
+          <Text style={[styles.tabLabel, { fontSize: tabLabelSize }]}>Web Sitesi</Text>
         </TouchableOpacity>
       </View>
 

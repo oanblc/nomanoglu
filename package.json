@@ -44,6 +44,15 @@
     "socket.io-client": "^4.8.1"
   },
   "private": true,
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "@react-native-ml-kit/text-recognition"
+        ]
+      }
+    }
+  },
   "devDependencies": {
     "babel-plugin-transform-remove-console": "^6.9.4",
     "babel-preset-expo": "^54.0.7",

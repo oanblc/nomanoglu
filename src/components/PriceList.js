@@ -67,10 +67,11 @@ const parseTurkishNumber = (str) => {
   return parseFloat(str.toString().replace(/\./g, '').replace(',', '.'));
 };
 
-const PriceItem = ({ item, isTablet, isLandscape }) => {
-  // Tablette ölçeklenmiş ölçüler (telefonda mevcut değerler)
-  const nameSize = isTablet ? 20 : 17;
-  const priceSize = isTablet ? 21 : 18;
+const PriceItem = ({ item, isTablet, isLandscape, fill = false }) => {
+  // Tablette ölçeklenmiş ölçüler (telefonda mevcut değerler);
+  // pano modunda (fill) satırlar yayıldığı için fontlar bir kademe daha büyük
+  const nameSize = fill ? 24 : (isTablet ? 20 : 17);
+  const priceSize = fill ? 26 : (isTablet ? 21 : 18);
   const rowMinHeight = isTablet ? 70 : 60;
 
   // Satış/Alış farkı yüzdesini hesapla (spread için)
@@ -158,10 +159,11 @@ const PriceItem = ({ item, isTablet, isLandscape }) => {
   return (
     <Pressable
       style={({ pressed }) => [
+        fill && { flex: 1 },
         pressed && styles.itemPressed,
       ]}
     >
-      <Animated.View style={[styles.itemContainer, isTablet && (isLandscape ? styles.rowPadTablet : styles.rowPadTabletPortrait), { minHeight: rowMinHeight, backgroundColor }]}>
+      <Animated.View style={[styles.itemContainer, isTablet && (isLandscape ? styles.rowPadTablet : styles.rowPadTabletPortrait), { minHeight: rowMinHeight, backgroundColor }, fill && { flex: 1 }]}>
         {/* Sol: Ürün adı 2 satırda, saat ve fiyatlarla aynı hizada */}
         <View style={[styles.nameSection, isTablet && styles.colNameTablet]}>
           <Text style={[styles.productName, { fontSize: nameSize, lineHeight: nameSize + 4 }]} numberOfLines={2}>{item.name?.toUpperCase()}</Text>
@@ -212,13 +214,45 @@ const Disclaimer = () => (
   </View>
 );
 
-const PriceList = ({ data, topRates, showHeader = true, navigation }) => {
+const PriceList = ({ data, topRates, showHeader = true, navigation, panel = false }) => {
   const insets = useSafeAreaInsets();
   const { isTablet, isLandscape } = useResponsive();
   const sections = [{ title: 'Prices', data: data }];
   const bottomPad = 60 + insets.bottom + 10;
 
-  // ── Tablet YATAY: 2 kolon grid ──
+  // ── Tablet PANO modu (Piyasa): satırlar ekran yüksekliğine yayılır, scroll yok.
+  //    Dikeyde tek kolon, yatayda 2 kolon. ──
+  if (isTablet && panel && data.length > 0) {
+    const rowsPerCol = isLandscape ? Math.ceil(data.length / 2) : data.length;
+    const cols = isLandscape
+      ? [data.slice(0, rowsPerCol), data.slice(rowsPerCol)]
+      : [data];
+    return (
+      <View style={styles.container}>
+        {showHeader && <Header topRates={topRates} navigation={navigation} />}
+        <View style={styles.panelWrap}>
+          {cols.map((colData, ci) => (
+            <React.Fragment key={ci}>
+              {ci > 0 && <View style={styles.colDivider} />}
+              <View style={styles.col}>
+                <ListHeader isTablet={isTablet} isLandscape={isLandscape} />
+                {colData.map((item, i) => (
+                  <PriceItem key={`${ci}-${item.code}-${i}`} item={item} isTablet={isTablet} isLandscape={isLandscape} fill />
+                ))}
+                {/* Kolonlar eşit satır sayısında değilse boş dolgu: karşılıklı satırlar aynı hizada kalır */}
+                {colData.length < rowsPerCol && (
+                  <View style={{ flex: rowsPerCol - colData.length }} />
+                )}
+              </View>
+            </React.Fragment>
+          ))}
+        </View>
+        <Disclaimer />
+      </View>
+    );
+  }
+
+  // ── Tablet YATAY (Ana Sayfa): 2 kolon grid, scroll'lu ──
   if (isTablet && isLandscape) {
     const half = Math.ceil(data.length / 2);
     const leftData = data.slice(0, half);
@@ -312,6 +346,12 @@ const styles = StyleSheet.create({
     flex: 1.2,
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  // Tablet pano modu: kolonlar tüm yüksekliği kaplar
+  panelWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    width: '100%',
   },
   // Tablet yatay: 2 kolon grid
   twoColRow: {

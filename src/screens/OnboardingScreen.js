@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
+  useWindowDimensions,
   TouchableOpacity,
   FlatList,
   Animated,
@@ -17,8 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { requestNotificationPermission } from '../services/NotificationService';
-
-const { width, height } = Dimensions.get('window');
+import { useResponsive } from '../hooks/useResponsive';
 
 const ONBOARDING_KEY = '@onboarding_complete';
 
@@ -63,6 +62,10 @@ const slides = [
 
 const OnboardingScreen = ({ navigation, onComplete }) => {
   const insets = useSafeAreaInsets();
+  // Genişlik canlı izlenir: tablette yön değişince slaytlar yeni genişliğe uyar
+  const { width } = useWindowDimensions();
+  const { isTablet } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet, width), [isTablet, width]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [notificationGranted, setNotificationGranted] = useState(false);
   const flatListRef = useRef(null);
@@ -174,7 +177,7 @@ const OnboardingScreen = ({ navigation, onComplete }) => {
       <View style={styles.slide}>
         <Animated.View style={[styles.iconContainer, { transform: [{ scale }], opacity }]}>
           <View style={[styles.iconCircle, { backgroundColor: item.color + '20' }]}>
-            <FontAwesome5 name={item.icon} size={60} color={item.color} />
+            <FontAwesome5 name={item.icon} size={isTablet ? 76 : 60} color={item.color} />
           </View>
         </Animated.View>
 
@@ -247,10 +250,13 @@ const OnboardingScreen = ({ navigation, onComplete }) => {
 
       {/* Slides */}
       <Animated.FlatList
+        key={`w-${width}`}
         ref={flatListRef}
         data={slides}
         renderItem={renderSlide}
         keyExtractor={(item) => item.id}
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        initialScrollIndex={currentIndex}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -308,7 +314,10 @@ const OnboardingScreen = ({ navigation, onComplete }) => {
   );
 };
 
-const styles = StyleSheet.create({
+// Tablette fontlar/ikonlar büyür, metin ve buton genişliği sınırlanıp ortalanır
+const makeStyles = (isTablet, width) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
@@ -318,16 +327,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   logo: {
-    width: 140,
-    height: 50,
+    width: isTablet ? 180 : 140,
+    height: isTablet ? 64 : 50,
   },
   skipButton: {
     position: 'absolute',
-    right: 20,
+    right: isTablet ? 32 : 20,
     zIndex: 10,
   },
   skipText: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#6b7280',
     fontWeight: '500',
   },
@@ -338,27 +347,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   iconContainer: {
-    marginBottom: 40,
+    marginBottom: isTablet ? 48 : 40,
   },
   iconCircle: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    width: isTablet ? 180 : 140,
+    height: isTablet ? 180 : 140,
+    borderRadius: isTablet ? 90 : 70,
     justifyContent: 'center',
     alignItems: 'center',
   },
   title: {
-    fontSize: 26,
+    fontSize: fs(26),
     fontWeight: '700',
     color: '#1A1A1A',
     textAlign: 'center',
     marginBottom: 16,
   },
   description: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#6b7280',
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: fs(24),
+    // Tablette uzun satırlar okunaksız olmasın diye metin genişliği sınırlı
+    maxWidth: isTablet ? 560 : undefined,
+    alignSelf: 'center',
   },
   dotsContainer: {
     flexDirection: 'row',
@@ -373,16 +385,18 @@ const styles = StyleSheet.create({
   },
   bottomContainer: {
     paddingHorizontal: 40,
+    // Tablette buton ekran boyu uzamasın; ortalanmış makul genişlik
+    ...(isTablet ? { maxWidth: 480, alignSelf: 'center', width: '100%' } : null),
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
+    paddingVertical: isTablet ? 18 : 16,
     borderRadius: 12,
   },
   buttonText: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: '#1A1A1A',
   },
@@ -391,10 +405,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   skipNotificationText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#6b7280',
     fontWeight: '500',
   },
-});
+  });
+};
 
 export default OnboardingScreen;

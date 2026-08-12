@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, StatusBar, Image, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,11 +8,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { palette, gradient } from '../../theme/colors';
 import { typography } from '../../theme/fonts';
 import Sidebar from '../components/Sidebar';
+import { useResponsive } from '../hooks/useResponsive';
 
 const NOTIFICATIONS_KEY = '@notifications';
 
 const NotificationsScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   const sidebarRef = useRef(null);
   const [notifications, setNotifications] = useState([]);
 
@@ -148,7 +151,7 @@ const NotificationsScreen = ({ navigation }) => {
         activeOpacity={0.7}
       >
         <View style={[styles.iconContainer, { backgroundColor: `${icon.color}15` }]}>
-          <FontAwesome5 name={icon.name} size={18} color={icon.color} />
+          <FontAwesome5 name={icon.name} size={isTablet ? 22 : 18} color={icon.color} />
         </View>
 
         <View style={styles.contentContainer}>
@@ -176,7 +179,7 @@ const NotificationsScreen = ({ navigation }) => {
 
   const renderEmpty = () => (
     <View style={styles.emptyContainer}>
-      <FontAwesome5 name="bell-slash" size={60} color="#E5E7EB" />
+      <FontAwesome5 name="bell-slash" size={isTablet ? 80 : 60} color="#E5E7EB" />
       <Text style={styles.emptyTitle}>Bildirim yok</Text>
       <Text style={styles.emptyText}>
         Fiyat alarmları, duyurular ve önemli{'\n'}güncellemeler burada görünecek
@@ -244,24 +247,24 @@ const NotificationsScreen = ({ navigation }) => {
       />
 
       {/* Bottom Tab Bar */}
-      <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 8 }]}>
+      <View style={[styles.bottomTabBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : (isTablet ? 12 : 8) }]}>
         <TouchableOpacity style={styles.tabItem} onPress={goToHome}>
-          <FontAwesome5 name="home" size={20} color={palette.navInactive} />
+          <FontAwesome5 name="home" size={isTablet ? 26 : 20} color={palette.navInactive} />
           <Text style={styles.tabLabel}>Ana Sayfa</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openInstagram}>
-          <FontAwesome5 name="instagram" size={20} color="#E4405F" />
+          <FontAwesome5 name="instagram" size={isTablet ? 26 : 20} color="#E4405F" />
           <Text style={styles.tabLabel}>Instagram</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openTikTok}>
-          <FontAwesome5 name="tiktok" size={20} color="#000000" />
+          <FontAwesome5 name="tiktok" size={isTablet ? 26 : 20} color="#000000" />
           <Text style={styles.tabLabel}>TikTok</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.tabItem} onPress={openWebsite}>
-          <FontAwesome5 name="globe" size={20} color="#1E90FF" />
+          <FontAwesome5 name="globe" size={isTablet ? 26 : 20} color="#1E90FF" />
           <Text style={styles.tabLabel}>Web Sitesi</Text>
         </TouchableOpacity>
       </View>
@@ -272,7 +275,10 @@ const NotificationsScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+// Tablette fontlar ~%18 büyür, liste 720px'te ortalanır (Alarms/About ile aynı kalıp)
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: palette.screenBackground,
@@ -313,7 +319,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E5E7EB',
   },
   screenTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     color: '#1A1A1A',
   },
@@ -324,7 +330,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   unreadBadgeText: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '600',
     color: '#D97706',
   },
@@ -353,9 +359,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(243, 186, 28, 0.3)',
   },
   iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: isTablet ? 52 : 44,
+    height: isTablet ? 52 : 44,
+    borderRadius: isTablet ? 26 : 22,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -368,7 +374,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   notificationTitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#374151',
     flex: 1,
@@ -385,13 +391,13 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   notificationBody: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#6B7280',
     marginTop: 4,
-    lineHeight: 18,
+    lineHeight: fs(18),
   },
   notificationTime: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#9CA3AF',
     marginTop: 6,
   },
@@ -406,17 +412,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '600',
     color: '#374151',
     marginTop: 16,
     marginBottom: 8,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#9CA3AF',
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: fs(22),
   },
   bottomTabBar: {
     flexDirection: 'row',
@@ -437,11 +443,12 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...typography.navLabel,
-    fontSize: 10,
+    fontSize: fs(10) + (isTablet ? 1 : 0),
     fontWeight: '700',
     marginTop: 2,
     color: palette.navInactive,
   },
-});
+  });
+};
 
 export default NotificationsScreen;

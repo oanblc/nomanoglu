@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
   StatusBar, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, Image
@@ -9,9 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette, gradient } from '../../theme/colors';
 import { API_URL } from '../config';
 import { getEmployeeToken, setEmployeeToken } from '../utils/employeeToken';
+import { useResponsive } from '../hooks/useResponsive';
 
 const EmployeeLoginScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsive();
+  const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -101,7 +104,7 @@ const EmployeeLoginScreen = ({ navigation }) => {
       >
         <View style={styles.loginCard}>
           <View style={styles.iconCircle}>
-            <FontAwesome5 name="lock" size={32} color={palette.headerGradientStart} />
+            <FontAwesome5 name="lock" size={isTablet ? 40 : 32} color={palette.headerGradientStart} />
           </View>
 
           <Text style={styles.title}>Çalışan Girişi</Text>
@@ -138,7 +141,10 @@ const EmployeeLoginScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+// Tablette kart ~480px'te ortalanır, fontlar ~%18 büyür
+const makeStyles = (isTablet) => {
+  const fs = (n) => (isTablet ? Math.round(n * 1.18) : n);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa'
@@ -176,7 +182,8 @@ const styles = StyleSheet.create({
   loginCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
-    padding: 24,
+    padding: isTablet ? 32 : 24,
+    ...(isTablet ? { maxWidth: 480, width: '100%', alignSelf: 'center' } : null),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -187,26 +194,26 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: isTablet ? 88 : 72,
+    height: isTablet ? 88 : 72,
+    borderRadius: isTablet ? 44 : 36,
     backgroundColor: '#FFF9E6',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16
   },
   title: {
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: '700',
     color: '#1f2937',
     marginBottom: 8
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#6b7280',
     textAlign: 'center',
     marginBottom: 20,
-    lineHeight: 20
+    lineHeight: fs(20)
   },
   input: {
     width: '100%',
@@ -215,7 +222,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 14,
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#111827',
     backgroundColor: '#f9fafb',
     marginBottom: 16
@@ -239,10 +246,11 @@ const styles = StyleSheet.create({
   },
   loginButtonText: {
     color: '#1A1A1A',
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: '700',
     letterSpacing: 0.5
   }
-});
+  });
+};
 
 export default EmployeeLoginScreen;
