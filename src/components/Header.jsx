@@ -110,7 +110,7 @@ const Header = ({ topRates = [], navigation }) => {
         navigation.navigate('Hakkimizda');
       } else if (action === 'home' && navigation) {
         navigation.navigate('MainTabs', { screen: 'AnaSayfa' });
-      } else if (action === 'kycform' && navigation) {
+      } else if (action === 'branchLogin' && navigation) {
         navigation.navigate('EmployeeLogin');
       } else if (action === 'privacy') {
         Linking.openURL('https://www.nomanoglualtin.com/gizlilik-politikasi');
@@ -304,13 +304,6 @@ const Header = ({ topRates = [], navigation }) => {
                     <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuPress('kycform')}>
-                    <View style={styles.menuIconBox}>
-                      <FontAwesome5 name="file-alt" size={16} color="#F3BA1C" />
-                    </View>
-                    <Text style={styles.menuItemText}>Müşteri Formu</Text>
-                    <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
-                  </TouchableOpacity>
                 </View>
 
                 {/* Legal Links */}
@@ -343,6 +336,17 @@ const Header = ({ topRates = [], navigation }) => {
                     <Text style={styles.contactBtnLabel}>Ara</Text>
                   </TouchableOpacity>
                 </View>
+
+                <TouchableOpacity
+                  style={styles.branchLoginBtn}
+                  onPress={() => handleMenuPress('branchLogin')}
+                >
+                  <View style={styles.branchLoginIconBox}>
+                    <FontAwesome5 name="door-open" size={isTablet ? 20 : 15} color="#F3BA1C" />
+                  </View>
+                  <Text style={[styles.branchLoginBtnText, isTablet && { fontSize: 16 }]}>Şube Girişi</Text>
+                  <FontAwesome5 name="chevron-right" size={12} color="#D1D5DB" />
+                </TouchableOpacity>
               </View>
 
             </View>
@@ -765,6 +769,35 @@ const styles = StyleSheet.create({
   contactBtnLabel: {
     color: '#FFF',
     fontSize: 13,
+    fontWeight: '600',
+  },
+  branchLoginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  branchLoginIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: '#FFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  branchLoginBtnText: {
+    flex: 1,
+    color: '#1F2937',
+    fontSize: 14,
     fontWeight: '600',
   },
   drawerFooterCompact: {

@@ -24,7 +24,7 @@ const EmployeeLoginScreen = ({ navigation }) => {
       try {
         const token = await getEmployeeToken();
         if (token) {
-          navigation.replace('KYCForm');
+          navigation.replace('SubePaneli');
         }
       } catch (error) {
         console.log('Auth check hatasi:', error);
@@ -53,7 +53,7 @@ const EmployeeLoginScreen = ({ navigation }) => {
 
       if (data.success) {
         await setEmployeeToken(data.token);
-        navigation.replace('KYCForm');
+        navigation.replace('SubePaneli');
       } else {
         Alert.alert('Hata', data.message || 'Geçersiz şifre');
       }
@@ -107,8 +107,8 @@ const EmployeeLoginScreen = ({ navigation }) => {
             <FontAwesome5 name="lock" size={isTablet ? 40 : 32} color={palette.headerGradientStart} />
           </View>
 
-          <Text style={styles.title}>Çalışan Girişi</Text>
-          <Text style={styles.subtitle}>Müşteri tanı formuna erişmek için şifrenizi girin</Text>
+          <Text style={styles.title}>Şube Girişi</Text>
+          <Text style={styles.subtitle}>Şube işlemlerine erişmek için şifrenizi girin</Text>
 
           <TextInput
             style={styles.input}

@@ -4,17 +4,17 @@ import {
   StatusBar, Alert, ActivityIndicator, Image, Platform, KeyboardAvoidingView,
   Modal, FlatList, Dimensions
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { palette, gradient } from '../../theme/colors';
+import { palette } from '../../theme/colors';
 import { API_URL } from '../config';
 import MasakResultModal from '../components/MasakResultModal';
 import MrzScanner from '../components/MrzScanner';
 import DatePickerTR from '../components/DatePickerTR';
+import PanelHeader from '../components/PanelHeader';
 import { useResponsive } from '../hooks/useResponsive';
 import { getEmployeeToken as readEmployeeToken, clearEmployeeToken } from '../utils/employeeToken';
 
@@ -569,20 +569,6 @@ const KYCFormScreen = ({ navigation }) => {
     setShowIdImages(false);
   };
 
-  const handleLogout = async () => {
-    Alert.alert('Çıkış', 'Çıkış yapmak istediğinizden emin misiniz?', [
-      { text: 'İptal', style: 'cancel' },
-      {
-        text: 'Çıkış Yap',
-        style: 'destructive',
-        onPress: async () => {
-          await clearEmployeeToken();
-          navigation.replace('EmployeeLogin');
-        }
-      }
-    ]);
-  };
-
   const selectedBranch = branches.find(b => (b.id || b._id) === branchId);
 
 
@@ -591,23 +577,7 @@ const KYCFormScreen = ({ navigation }) => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={palette.headerGradientStart} />
 
-      {/* Header */}
-      <LinearGradient
-        colors={gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={[styles.header, { paddingTop: insets.top > 0 ? insets.top : 40 }]}
-      >
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()}>
-            <FontAwesome5 name="arrow-left" size={20} color={palette.headerText} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Müşteri Tanı Formu</Text>
-          <TouchableOpacity style={styles.iconButton} onPress={handleLogout}>
-            <FontAwesome5 name="sign-out-alt" size={20} color={palette.headerText} />
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
+      <PanelHeader title="Müşteri Tanı Formu" navigation={navigation} showBack />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1214,25 +1184,6 @@ const makeStyles = (isTablet) => {
   container: {
     flex: 1,
     backgroundColor: '#f3f4f6'
-  },
-  header: {
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.1)'
-  },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20
-  },
-  iconButton: {
-    padding: 5
-  },
-  headerTitle: {
-    fontSize: fs(18),
-    fontWeight: '700',
-    color: palette.headerText
   },
   scrollView: {
     flex: 1

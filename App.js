@@ -12,7 +12,8 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/components/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
-import { checkForUpdate } from './src/services/updateCheck';
+import UpdateAvailableModal from './src/components/UpdateAvailableModal';
+import { checkForUpdate, skipUpdateVersion, openStore } from './src/services/updateCheck';
 
 // Font yüklenene kadar splash screen'i göster
 ExpoSplashScreen.preventAutoHideAsync();
@@ -98,11 +99,21 @@ export default function App() {
   }, [showSplash, showOnboarding]);
 
   // Uygulama hazır olunca App Store'da daha yeni sürüm var mı kontrol et (yumuşak uyarı)
+  const [updateInfo, setUpdateInfo] = useState(null);
   useEffect(() => {
-    if (appReady) {
-      checkForUpdate();
-    }
+    if (!appReady) return;
+    checkForUpdate().then(setUpdateInfo);
   }, [appReady]);
+
+  const handleUpdatePress = () => {
+    openStore(updateInfo?.storeUrl);
+    setUpdateInfo(null);
+  };
+
+  const handleUpdateDismiss = () => {
+    if (updateInfo?.latest) skipUpdateVersion(updateInfo.latest);
+    setUpdateInfo(null);
+  };
 
   // Fontlar yüklenene kadar bekle
   if (!fontsLoaded) {
@@ -131,6 +142,11 @@ export default function App() {
         <NavigationContainer>
           <AppNavigator />
         </NavigationContainer>
+        <UpdateAvailableModal
+          visible={!!updateInfo}
+          onUpdate={handleUpdatePress}
+          onDismiss={handleUpdateDismiss}
+        />
         <StatusBar style="dark" />
       </PaperProvider>
     </SafeAreaProvider>

@@ -8,7 +8,10 @@ import AboutScreen from '../screens/AboutScreen';
 import ContactScreen from '../screens/ContactScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import EmployeeLoginScreen from '../screens/EmployeeLoginScreen';
+import SubePaneliScreen from '../screens/SubePaneliScreen';
 import KYCFormScreen from '../screens/KYCFormScreen';
+import IsletmeFiyatlariScreen from '../screens/IsletmeFiyatlariScreen';
+import DuyurularScreen from '../screens/DuyurularScreen';
 
 const Stack = createStackNavigator();
 
@@ -48,8 +51,20 @@ const AppNavigator = () => {
         component={EmployeeLoginScreen}
       />
       <Stack.Screen
+        name="SubePaneli"
+        component={SubePaneliScreen}
+      />
+      <Stack.Screen
         name="KYCForm"
         component={KYCFormScreen}
+      />
+      <Stack.Screen
+        name="IsletmeFiyatlari"
+        component={IsletmeFiyatlariScreen}
+      />
+      <Stack.Screen
+        name="Duyurular"
+        component={DuyurularScreen}
       />
     </Stack.Navigator>
   );

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nomanoğlu Altın",
     "slug": "nomanoglu-altin",
-    "version": "1.6",
+    "version": "1.7",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,7 +16,7 @@
       "supportsTablet": true,
       "requireFullScreen": false,
       "bundleIdentifier": "com.nomanoglu.altin",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NFCReaderUsageDescription": "Kimlik kartınızdaki bilgileri okumak için NFC kullanılır.",
@@ -38,7 +38,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.nomanoglu.altin",
-      "versionCode": 12
+      "versionCode": 13
     },
     "web": {
       "favicon": "./assets/favicon.png"

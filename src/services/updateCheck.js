@@ -1,7 +1,7 @@
 // Mağazadaki en güncel sürümü kontrol eder; yüklü sürüm daha eskiyse
-// "güncelleyin" uyarısı gösterir (yumuşak — kapatılabilir).
+// güncelleme bilgisini döner (UI tarafı App.js'teki UpdateAvailableModal'da).
 // iOS: Apple iTunes Lookup API. Android: Play Store sayfasından sürüm ayıklama.
-import { Platform, Alert, Linking } from 'react-native';
+import { Platform, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 
@@ -59,42 +59,42 @@ async function fetchLatestAndroid() {
   };
 }
 
+// Mağazada yüklü sürümden daha yenisi varsa { latest, storeUrl } döner,
+// yoksa (veya kullanıcı bu sürümü daha önce atladıysa) null döner.
 export async function checkForUpdate() {
   try {
     const current = getCurrentVersion();
-    if (!current) return;
+    if (!current) return null;
 
     const info = Platform.OS === 'ios' ? await fetchLatestIos() : await fetchLatestAndroid();
-    if (!info || !isNewer(info.latest, current)) return;
+    if (!info || !isNewer(info.latest, current)) return null;
 
     // Kullanıcı bu sürüm için "Şimdi Değil" dediyse tekrar rahatsız etme
     const skipped = await AsyncStorage.getItem(SKIPPED_KEY);
-    if (skipped === info.latest) return;
+    if (skipped === info.latest) return null;
 
-    Alert.alert(
-      'Güncelleme Mevcut',
-      `Uygulamanın yeni bir sürümü (${info.latest}) yayınlandı. En iyi deneyim için lütfen güncelleyin.`,
-      [
-        {
-          text: 'Şimdi Değil',
-          style: 'cancel',
-          onPress: () => AsyncStorage.setItem(SKIPPED_KEY, info.latest).catch(() => {}),
-        },
-        {
-          text: 'Güncelle',
-          onPress: () => {
-            // Önce Play uygulamasında açmayı dene; olmazsa tarayıcı
-            const marketUrl = `market://details?id=${BUNDLE_ID}`;
-            const open = Platform.OS === 'android'
-              ? Linking.openURL(marketUrl).catch(() => Linking.openURL(info.storeUrl))
-              : Linking.openURL(info.storeUrl);
-            open.catch(() => {});
-          },
-        },
-      ],
-      { cancelable: true }
-    );
+    return info;
   } catch (e) {
     // Ağ yoksa / API erişilemezse sessizce geç — uygulamayı engelleme
+    return null;
   }
+}
+
+// Kullanıcı "Şimdi Değil" dedi — bu sürüm için tekrar sorma
+export async function skipUpdateVersion(version) {
+  try {
+    await AsyncStorage.setItem(SKIPPED_KEY, version);
+  } catch (e) {
+    // yoksay
+  }
+}
+
+// "Güncelle" — Play/App Store'u aç (Android'de önce mağaza uygulaması denenir)
+export function openStore(storeUrl) {
+  if (!storeUrl) return;
+  const marketUrl = `market://details?id=${BUNDLE_ID}`;
+  const open = Platform.OS === 'android'
+    ? Linking.openURL(marketUrl).catch(() => Linking.openURL(storeUrl))
+    : Linking.openURL(storeUrl);
+  open.catch(() => {});
 }
