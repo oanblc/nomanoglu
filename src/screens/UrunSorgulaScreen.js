@@ -8,7 +8,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { palette } from '../../theme/colors';
 import { API_URL } from '../config';
-import { getEmployeeToken, clearEmployeeToken, getEmployeeBranch, setEmployeeBranch } from '../utils/employeeToken';
+import { getEmployeeToken, clearEmployeeToken } from '../utils/employeeToken';
 import { useResponsive } from '../hooks/useResponsive';
 import PanelHeader from '../components/PanelHeader';
 
@@ -23,14 +23,12 @@ const UrunSorgulaScreen = ({ navigation }) => {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
 
-  const [mode, setMode] = useState('loading'); // loading | branchSelect | camera | searching | candidates | loadingDetail | detail
+  const [mode, setMode] = useState('loading'); // loading | camera | searching | candidates | loadingDetail | detail
   const [candidates, setCandidates] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
   const [branchStock, setBranchStock] = useState([]);
   const [token, setToken] = useState(null);
   const [capturedUri, setCapturedUri] = useState(null);
-  const [branches, setBranches] = useState([]);
-  const [employeeBranch, setEmployeeBranchState] = useState(null);
   const scanAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -54,22 +52,7 @@ const UrunSorgulaScreen = ({ navigation }) => {
         return;
       }
       setToken(t);
-
-      const branch = await getEmployeeBranch();
-      if (branch?.branchId) {
-        setEmployeeBranchState(branch);
-        setMode('camera');
-        return;
-      }
-
-      try {
-        const res = await fetch(`${API_URL}/api/branches`);
-        const data = await res.json();
-        if (data.success) setBranches(data.data);
-      } catch (error) {
-        console.log('Şube listesi alınamadı:', error);
-      }
-      setMode('branchSelect');
+      setMode('camera');
     };
     start();
   }, []);
@@ -79,13 +62,6 @@ const UrunSorgulaScreen = ({ navigation }) => {
       requestPermission();
     }
   }, [mode, permission]);
-
-  const handleSelectBranch = async (branch) => {
-    const info = { branchId: branch.id || branch._id, branchName: branch.name };
-    await setEmployeeBranch(info);
-    setEmployeeBranchState(info);
-    setMode('camera');
-  };
 
   const authedFetch = async (path, options = {}) => {
     const res = await fetch(`${API_URL}${path}`, {
@@ -171,26 +147,6 @@ const UrunSorgulaScreen = ({ navigation }) => {
         </View>
       )}
 
-      {mode === 'branchSelect' && (
-        <FlatList
-          contentContainerStyle={styles.list}
-          data={branches}
-          keyExtractor={(item) => item.id || item._id}
-          ListHeaderComponent={<Text style={styles.listTitle}>Hangi şubedesiniz?</Text>}
-          renderItem={({ item }) => (
-            <TouchableOpacity style={styles.branchCard} onPress={() => handleSelectBranch(item)}>
-              <FontAwesome5 name="store" size={16} color={PRIMARY} style={{ marginRight: 12 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.candidateModel}>{item.name}</Text>
-                <Text style={styles.candidateSub}>{item.city}</Text>
-              </View>
-              <FontAwesome5 name="chevron-right" size={14} color="#D1D5DB" />
-            </TouchableOpacity>
-          )}
-          ListEmptyComponent={<Text style={styles.emptyText}>Şube bulunamadı</Text>}
-        />
-      )}
-
       {mode === 'camera' && (
         <View style={styles.cameraWrap}>
           {!permission?.granted ? (
@@ -208,12 +164,6 @@ const UrunSorgulaScreen = ({ navigation }) => {
                 <View style={styles.frame} />
                 <Text style={styles.hint}>Ürünü çerçeveye getirip fotoğraf çek</Text>
               </View>
-              {employeeBranch && (
-                <TouchableOpacity style={styles.branchPill} onPress={() => setMode('branchSelect')}>
-                  <FontAwesome5 name="store" size={11} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.branchPillText}>{employeeBranch.branchName}</Text>
-                </TouchableOpacity>
-              )}
               <TouchableOpacity style={styles.captureBtn} onPress={handleCapture}>
                 <FontAwesome5 name="camera" size={22} color="#1A1A1A" />
                 <Text style={styles.captureBtnText}>Fotoğraf Çek</Text>
@@ -347,18 +297,6 @@ const makeStyles = (isTablet) => {
       elevation: 4,
     },
     captureBtnText: { color: '#1A1A1A', fontSize: fs(15), fontWeight: '700', marginLeft: 10 },
-    branchPill: {
-      position: 'absolute', top: 16, alignSelf: 'center',
-      flexDirection: 'row', alignItems: 'center',
-      backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12,
-    },
-    branchPillText: { color: '#FFFFFF', fontSize: fs(12), fontWeight: '600' },
-    branchCard: {
-      flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF',
-      borderRadius: 12, padding: 14, marginBottom: 12,
-      shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6,
-      elevation: 2, borderWidth: 1, borderColor: '#F3F4F6',
-    },
     permission: {
       flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 12,
       backgroundColor: '#F0F1F3',

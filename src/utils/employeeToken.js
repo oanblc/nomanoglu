@@ -7,7 +7,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // SecureStore anahtarı yalnızca [A-Za-z0-9._-] içerebilir — eski '@employee_token' geçersizdi.
 const SECURE_KEY = 'employee_token';
 const LEGACY_KEY = '@employee_token'; // eski AsyncStorage anahtarı (tek seferlik migrasyon)
-const BRANCH_KEY = 'employee_branch'; // { branchId, branchName } JSON
 
 // Token'ı oku. Keychain boşsa, eski düz-metin AsyncStorage kaydını güvenli kasaya taşı
 // (migrasyon) ve düz-metin kopyayı sil.
@@ -37,20 +36,4 @@ export async function setEmployeeToken(token) {
 export async function clearEmployeeToken() {
   await SecureStore.deleteItemAsync(SECURE_KEY).catch(() => {});
   await AsyncStorage.removeItem(LEGACY_KEY).catch(() => {});
-  await SecureStore.deleteItemAsync(BRANCH_KEY).catch(() => {});
-}
-
-// Giriş yapılan şube bilgisini kaydet ({ branchId, branchName }).
-export async function setEmployeeBranch(branch) {
-  await SecureStore.setItemAsync(BRANCH_KEY, JSON.stringify(branch));
-}
-
-// Giriş yapılan şube bilgisini oku.
-export async function getEmployeeBranch() {
-  try {
-    const raw = await SecureStore.getItemAsync(BRANCH_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
 }
