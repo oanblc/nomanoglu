@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, StatusBar, Image,
-  ActivityIndicator, FlatList, Alert, Animated, Easing,
+  ActivityIndicator, FlatList, Alert, Animated, Easing, Modal,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -142,6 +142,7 @@ const UrunSorgulaScreen = ({ navigation }) => {
   };
 
   const enYuksekGuven = typeof candidates[0]?.rerankSkor === 'number' ? candidates[0].rerankSkor : 100;
+  const [zoomedImage, setZoomedImage] = useState(null);
 
   const resetToCamera = () => {
     setCandidates([]);
@@ -250,7 +251,9 @@ const UrunSorgulaScreen = ({ navigation }) => {
           renderItem={({ item }) => (
             <TouchableOpacity style={styles.candidateCard} onPress={() => handleSelectCandidate(item)}>
               {item.photoRef ? (
-                <Image source={{ uri: item.photoRef }} style={styles.candidateImage} />
+                <TouchableOpacity onPress={() => setZoomedImage(item.photoRef)}>
+                  <Image source={{ uri: item.photoRef }} style={styles.candidateImage} />
+                </TouchableOpacity>
               ) : (
                 <View style={[styles.candidateImage, styles.candidateImagePlaceholder]}>
                   <FontAwesome5 name="image" size={20} color="#D1D5DB" />
@@ -325,6 +328,17 @@ const UrunSorgulaScreen = ({ navigation }) => {
           }
         />
       )}
+
+      <Modal visible={!!zoomedImage} transparent animationType="fade" onRequestClose={() => setZoomedImage(null)}>
+        <TouchableOpacity style={styles.zoomOverlay} activeOpacity={1} onPress={() => setZoomedImage(null)}>
+          {zoomedImage && (
+            <Image source={{ uri: zoomedImage }} style={styles.zoomImage} resizeMode="contain" />
+          )}
+          <TouchableOpacity style={styles.zoomCloseBtn} onPress={() => setZoomedImage(null)}>
+            <FontAwesome5 name="times" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -411,6 +425,14 @@ const makeStyles = (isTablet) => {
       paddingVertical: 14, marginTop: 4,
     },
     retryBtnText: { color: PRIMARY, fontSize: fs(15), fontWeight: '700' },
+    zoomOverlay: {
+      flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center',
+    },
+    zoomImage: { width: '100%', height: '70%' },
+    zoomCloseBtn: {
+      position: 'absolute', top: 50, right: 20, width: 40, height: 40, borderRadius: 20,
+      backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center',
+    },
   });
 };
 
