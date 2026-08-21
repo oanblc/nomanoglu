@@ -10,7 +10,7 @@ import { useResponsive } from '../hooks/useResponsive';
 // Şube Girişi ile açılan tüm ekranlarda (Şube Paneli, İşletme Fiyatları, ...) ortak header.
 // showBack: alt sayfalarda geri ok (Müşteri Formu'ndaki gibi).
 // showLogout: yalnızca Şube Paneli'nde (oturumu tek bir yerden kapatmak için) çıkış butonu.
-const PanelHeader = ({ title, navigation, showBack = false, showLogout = false }) => {
+const PanelHeader = ({ title, navigation, showBack = false, showLogout = false, onBackPress }) => {
   const insets = useSafeAreaInsets();
   const { isTablet } = useResponsive();
   const styles = useMemo(() => makeStyles(isTablet), [isTablet]);
@@ -39,7 +39,7 @@ const PanelHeader = ({ title, navigation, showBack = false, showLogout = false }
     >
       <View style={styles.topBar}>
         {showBack ? (
-          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.iconButton} onPress={onBackPress || (() => navigation.goBack())}>
             <FontAwesome5 name="arrow-left" size={iconSize} color={palette.headerText} />
           </TouchableOpacity>
         ) : (

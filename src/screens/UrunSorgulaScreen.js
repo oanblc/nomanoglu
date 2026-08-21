@@ -27,8 +27,10 @@ const UrunSorgulaScreen = ({ navigation }) => {
   const [candidates, setCandidates] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
   const [branchStock, setBranchStock] = useState([]);
+  const [detailKaynak, setDetailKaynak] = useState('ml');
   const [token, setToken] = useState(null);
   const [capturedUri, setCapturedUri] = useState(null);
+  const [gecenSaniye, setGecenSaniye] = useState(0);
   const scanAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -42,6 +44,16 @@ const UrunSorgulaScreen = ({ navigation }) => {
     );
     loop.start();
     return () => loop.stop();
+  }, [mode]);
+
+  // Arama genelde 8-12 saniye sürüyor — kullanıcıya beklerken geçen süreyi göster.
+  useEffect(() => {
+    if (mode !== 'searching') {
+      setGecenSaniye(0);
+      return;
+    }
+    const interval = setInterval(() => setGecenSaniye((s) => s + 1), 1000);
+    return () => clearInterval(interval);
   }, [mode]);
 
   useEffect(() => {
@@ -115,6 +127,7 @@ const UrunSorgulaScreen = ({ navigation }) => {
     try {
       const result = await authedFetch(`/api/products/by-model/${encodeURIComponent(candidate.model)}`);
       if (result.success) {
+        setDetailKaynak(result.kaynak || 'ml');
         setBranchStock(result.data || []);
         setMode('detail');
       } else {
@@ -128,6 +141,8 @@ const UrunSorgulaScreen = ({ navigation }) => {
     }
   };
 
+  const enYuksekGuven = typeof candidates[0]?.rerankSkor === 'number' ? candidates[0].rerankSkor : 100;
+
   const resetToCamera = () => {
     setCandidates([]);
     setSelectedModel(null);
@@ -136,10 +151,24 @@ const UrunSorgulaScreen = ({ navigation }) => {
     setMode('camera');
   };
 
+  // Header'daki geri oku, ekranın kendi içindeki adımı bir geri alır (detay → sonuçlar →
+  // kamera) — doğrudan Şube Paneli'ne atlamaz. Sadece kamera adımındayken gerçekten geri gider.
+  const handleBackPress = () => {
+    if (mode === 'detail') {
+      setBranchStock([]);
+      setSelectedModel(null);
+      setMode('candidates');
+    } else if (mode === 'candidates') {
+      resetToCamera();
+    } else {
+      navigation.goBack();
+    }
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={palette.headerGradientStart} />
-      <PanelHeader title="Ürün Sorgula" navigation={navigation} showBack />
+      <PanelHeader title="Ürün Sorgula" navigation={navigation} showBack onBackPress={handleBackPress} />
 
       {mode === 'loading' && (
         <View style={styles.centerBox}>
@@ -193,7 +222,8 @@ const UrunSorgulaScreen = ({ navigation }) => {
           </View>
           <View style={styles.scanFooter}>
             <ActivityIndicator size="small" color="#FFFFFF" style={{ marginBottom: 8 }} />
-            <Text style={styles.scanText}>Ürün analiz ediliyor…</Text>
+            <Text style={styles.scanText}>Ürün analiz ediliyor… {gecenSaniye} sn</Text>
+            <Text style={styles.scanSubText}>Genelde 10-12 saniye sürer</Text>
           </View>
         </View>
       )}
@@ -204,9 +234,18 @@ const UrunSorgulaScreen = ({ navigation }) => {
           data={candidates}
           keyExtractor={(item) => item.stokKodu}
           ListHeaderComponent={
-            <Text style={styles.listTitle}>
-              {candidates.length > 0 ? 'Olası eşleşmeler — doğru ürünü seçin' : 'Eşleşme bulunamadı'}
-            </Text>
+            <View style={{ marginBottom: 12 }}>
+              <Text style={styles.listTitle}>
+                {candidates.length === 0
+                  ? 'Eşleşme bulunamadı'
+                  : enYuksekGuven >= 80
+                    ? 'Olası eşleşmeler — doğru ürünü seçin'
+                    : 'Birebir aynısı bulunamadı'}
+              </Text>
+              {candidates.length > 0 && enYuksekGuven < 80 && (
+                <Text style={styles.kaynakNote}>En yakın olası ürünler aşağıda listeleniyor, tam eşleşme garanti değil.</Text>
+              )}
+            </View>
           }
           renderItem={({ item }) => (
             <TouchableOpacity style={styles.candidateCard} onPress={() => handleSelectCandidate(item)}>
@@ -220,6 +259,11 @@ const UrunSorgulaScreen = ({ navigation }) => {
               <View style={styles.candidateInfo}>
                 <Text style={styles.candidateModel}>{item.model}</Text>
                 <Text style={styles.candidateSub}>{item.mamTuru} · {item.cinsi}{item.renk ? ` · ${item.renk}` : ''}</Text>
+                {typeof item.rerankSkor === 'number' && item.rerankSkor >= 0 && (
+                  <Text style={[styles.confidenceText, item.rerankSkor >= 80 ? styles.confidenceHigh : styles.confidenceLow]}>
+                    Eşleşme olasılığı: %{item.rerankSkor}
+                  </Text>
+                )}
               </View>
               <FontAwesome5 name="chevron-right" size={14} color="#D1D5DB" />
             </TouchableOpacity>
@@ -245,7 +289,14 @@ const UrunSorgulaScreen = ({ navigation }) => {
           contentContainerStyle={styles.list}
           data={branchStock}
           keyExtractor={(item) => item.stokKodu}
-          ListHeaderComponent={<Text style={styles.listTitle}>{selectedModel} — şube stokları</Text>}
+          ListHeaderComponent={
+            <View style={{ marginBottom: 12 }}>
+              <Text style={styles.listTitle}>{selectedModel}</Text>
+              {detailKaynak === 'katalog' && (
+                <Text style={styles.kaynakNote}>Şube stok bilgisi henüz bağlı değil — aşağıda ürün kataloğu bilgisi gösteriliyor.</Text>
+              )}
+            </View>
+          }
           renderItem={({ item }) => (
             <View style={styles.stockCard}>
               <View style={styles.stockRow}>
@@ -253,8 +304,15 @@ const UrunSorgulaScreen = ({ navigation }) => {
                 <Text style={styles.stockBranch}>{item.branchName}</Text>
               </View>
               <Text style={styles.stockDetail}>
-                {item.mamTuru} · {item.cinsi} · {item.miktar} gr{item.renk ? ` · ${item.renk}` : ''}
+                {[item.mamTuru, item.cinsi, item.miktar ? `${item.miktar} gr` : null, item.renk]
+                  .filter(Boolean).join(' · ')}
               </Text>
+              {!!item.satisFiyati && (
+                <Text style={styles.stockPrice}>{item.satisFiyati.toLocaleString('tr-TR')} ₺</Text>
+              )}
+              {item.stokAdedi > 0 && (
+                <Text style={styles.stockDetail}>Stok: {item.stokAdedi} adet</Text>
+              )}
               <Text style={styles.stockCode}>Stok Kodu: {item.stokKodu}</Text>
             </View>
           )}
@@ -319,8 +377,10 @@ const makeStyles = (isTablet) => {
     },
     scanFooter: { position: 'absolute', bottom: 60, alignItems: 'center' },
     scanText: { color: '#FFFFFF', fontSize: fs(15), fontWeight: '600' },
+    scanSubText: { color: 'rgba(255,255,255,0.7)', fontSize: fs(12), marginTop: 4 },
     list: { padding: 16, paddingBottom: 32 },
-    listTitle: { fontSize: fs(15), fontWeight: '700', color: '#1F2937', marginBottom: 12 },
+    listTitle: { fontSize: fs(15), fontWeight: '700', color: '#1F2937' },
+    kaynakNote: { fontSize: fs(11), color: '#B45309', marginTop: 4 },
     candidateCard: {
       flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF',
       borderRadius: 12, padding: 12, marginBottom: 12,
@@ -332,6 +392,9 @@ const makeStyles = (isTablet) => {
     candidateInfo: { flex: 1 },
     candidateModel: { fontSize: fs(15), fontWeight: '700', color: '#1F2937' },
     candidateSub: { fontSize: fs(12), color: '#6B7280', marginTop: 2 },
+    confidenceText: { fontSize: fs(11), fontWeight: '600', marginTop: 4 },
+    confidenceHigh: { color: '#059669' },
+    confidenceLow: { color: '#B45309' },
     stockCard: {
       backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, marginBottom: 12,
       shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6,
@@ -340,6 +403,7 @@ const makeStyles = (isTablet) => {
     stockRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
     stockBranch: { fontSize: fs(15), fontWeight: '700', color: '#1F2937' },
     stockDetail: { fontSize: fs(13), color: '#374151' },
+    stockPrice: { fontSize: fs(15), fontWeight: '700', color: PRIMARY, marginTop: 4 },
     stockCode: { fontSize: fs(11), color: '#9CA3AF', marginTop: 4 },
     emptyText: { textAlign: 'center', color: '#9ca3af', padding: 24, fontSize: fs(14) },
     retryBtn: {
