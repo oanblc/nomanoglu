@@ -12,6 +12,7 @@ import SubePaneliScreen from '../screens/SubePaneliScreen';
 import KYCFormScreen from '../screens/KYCFormScreen';
 import IsletmeFiyatlariScreen from '../screens/IsletmeFiyatlariScreen';
 import DuyurularScreen from '../screens/DuyurularScreen';
+import UrunSorgulaScreen from '../screens/UrunSorgulaScreen';
 
 const Stack = createStackNavigator();
 
@@ -65,6 +66,10 @@ const AppNavigator = () => {
       <Stack.Screen
         name="Duyurular"
         component={DuyurularScreen}
+      />
+      <Stack.Screen
+        name="UrunSorgula"
+        component={UrunSorgulaScreen}
       />
     </Stack.Navigator>
   );

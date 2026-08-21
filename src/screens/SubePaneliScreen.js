@@ -24,6 +24,13 @@ const PANEL_CARDS = [
     icon: 'coins',
     route: 'IsletmeFiyatlari',
   },
+  {
+    key: 'urunsorgula',
+    title: 'Ürün Sorgula',
+    subtitle: 'Fotoğrafla şubeler arası stok ara',
+    icon: 'camera',
+    route: 'UrunSorgula',
+  },
 ];
 
 const SubePaneliScreen = ({ navigation }) => {
