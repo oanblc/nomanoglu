@@ -62,6 +62,11 @@ const KYCFormScreen = ({ navigation }) => {
   const [documentType, setDocumentType] = useState('TC Kimlik Kartı');
   const [email, setEmail] = useState('');
 
+  // Kayıtlı müşteri sorgusu: null | 'loading' | 'found' | 'notfound'
+  const [lookupState, setLookupState] = useState(null);
+  const [lookupError, setLookupError] = useState('');
+  const lookedUpRef = useRef('');
+
   // Kimlik/pasaport görseli bölümü varsayılan kapalı — gerekirse açılır
   const [showIdImages, setShowIdImages] = useState(false);
 
@@ -542,6 +547,62 @@ const KYCFormScreen = ({ navigation }) => {
     setNfcProgress(0);
   };
 
+  // TC 11 hane olunca (elle veya NFC ile) kayıtlı müşteriyi sorgula; yalnız BOŞ alanları doldurur.
+  useEffect(() => {
+    const tc = identityNumber.trim();
+    if (tc.length !== 11 || !/^\d{11}$/.test(tc)) {
+      lookedUpRef.current = '';
+      setLookupState(null);
+      return;
+    }
+    if (lookedUpRef.current === tc) return;
+    lookedUpRef.current = tc;
+    let cancelled = false;
+    (async () => {
+      setLookupState('loading');
+      try {
+        const token = await getEmployeeToken();
+        if (!token) { if (!cancelled) { setLookupError('Sorgu yapılamadı (oturum yok)'); setLookupState('error'); } return; }
+        const res = await fetch(`${API_URL}/api/transactions/lookup/${tc}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const json = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (res.status === 401) {
+          await clearEmployeeToken();
+          Alert.alert('Oturum Süresi Doldu', 'Lütfen tekrar giriş yapın');
+          navigation.replace('EmployeeLogin');
+          return;
+        }
+        if (!res.ok || !json?.success) { setLookupError(`Sorgu yapılamadı (${res.status})`); setLookupState('error'); return; }
+        if (!json.found) { setLookupState('notfound'); return; }
+        const d = json.data || {};
+        const keep = (val) => (prev) => (prev && String(prev).trim() ? prev : val);
+        if (d.fullName) setFullName(keep(d.fullName));
+        if (d.birthDate) setBirthDate(keep(d.birthDate));
+        if (d.birthPlace) setBirthPlace(keep(d.birthPlace));
+        if (d.gender) setGender(keep(d.gender));
+        if (d.nationality) setNationality(keep(d.nationality));
+        if (d.documentNo) setDocumentNo(keep(d.documentNo));
+        if (d.documentExpiry) setDocumentExpiry(keep(d.documentExpiry));
+        if (d.documentType) setDocumentType(d.documentType);
+        if (d.motherName) setMotherName(keep(d.motherName));
+        if (d.fatherName) setFatherName(keep(d.fatherName));
+        if (d.phone) setPhone(keep(d.phone));
+        if (d.email) setEmail(keep(d.email));
+        if (d.occupation) setOccupation(keep(d.occupation));
+        if (d.address) setAddress(keep(d.address));
+        if (d.idCardFront) setIdCardFront(keep(d.idCardFront));
+        if (d.idCardBack) setIdCardBack(keep(d.idCardBack));
+        if (d.idCardFront || d.idCardBack) setShowIdImages(true);
+        setLookupState('found');
+      } catch (e) {
+        if (!cancelled) { setLookupError(`Sorgu yapılamadı (${e?.message || 'bağlantı'})`); setLookupState('error'); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [identityNumber]);
+
   const resetForm = () => {
     setFullName('');
     setIdentityNumber('');
@@ -567,6 +628,8 @@ const KYCFormScreen = ({ navigation }) => {
     setDocumentType('TC Kimlik Kartı');
     setEmail('');
     setShowIdImages(false);
+    setLookupState(null);
+    lookedUpRef.current = '';
   };
 
   const selectedBranch = branches.find(b => (b.id || b._id) === branchId);
@@ -631,6 +694,20 @@ const KYCFormScreen = ({ navigation }) => {
               keyboardType="numeric"
               maxLength={11}
             />
+            {lookupState === 'loading' && (
+              <Text style={styles.lookupInfo}>Kayıtlı müşteri aranıyor…</Text>
+            )}
+            {lookupState === 'found' && (
+              <Text style={[styles.lookupInfo, styles.lookupFound]}>
+                Kayıtlı müşteri: önceki işlemdeki bilgiler getirildi. Lütfen kontrol edin.
+              </Text>
+            )}
+            {lookupState === 'error' && (
+              <Text style={[styles.lookupInfo, { color: '#b91c1c' }]}>{lookupError}</Text>
+            )}
+            {lookupState === 'notfound' && (
+              <Text style={styles.lookupInfo}>Kayıtlı müşteri bulunamadı, bilgileri elle doldurun.</Text>
+            )}
 
             <View style={styles.fieldRow}>
               <View style={styles.fieldCol}>
@@ -1222,6 +1299,15 @@ const makeStyles = (isTablet) => {
     color: '#374151',
     marginBottom: 6,
     marginTop: 8
+  },
+  lookupInfo: {
+    fontSize: fs(12),
+    color: '#6b7280',
+    marginTop: 6
+  },
+  lookupFound: {
+    color: '#15803d',
+    fontWeight: '600'
   },
   fieldRow: {
     flexDirection: 'row',
