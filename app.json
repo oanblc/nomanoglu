@@ -58,7 +58,8 @@
           "cameraPermission": "Kimlik belgesi taraması için kamera erişimi gereklidir"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/withVisionOcr"
     ],
     "extra": {
       "eas": {
