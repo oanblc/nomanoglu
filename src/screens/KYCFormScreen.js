@@ -66,6 +66,8 @@ const KYCFormScreen = ({ navigation }) => {
   const [lookupState, setLookupState] = useState(null);
   const [lookupError, setLookupError] = useState('');
   const lookedUpRef = useRef('');
+  // Firma kara listesi: TC listedeyse uyarı gösterilir (işlem engellenmez)
+  const [blacklisted, setBlacklisted] = useState(false);
 
   // Kimlik/pasaport görseli bölümü varsayılan kapalı — gerekirse açılır
   const [showIdImages, setShowIdImages] = useState(false);
@@ -321,7 +323,21 @@ const KYCFormScreen = ({ navigation }) => {
       Alert.alert('Eksik Bilgi', error);
       return;
     }
+    if (blacklisted) {
+      Alert.alert(
+        '⛔ Kara Listedeki Müşteri',
+        'Bu müşteri kara listede, alışveriş yapılmamalı. Yine de işlemi kaydetmek istiyor musunuz?\n\nİşlem yöneticiye "kara listeye rağmen" olarak bildirilecek.',
+        [
+          { text: 'Vazgeç', style: 'cancel' },
+          { text: 'Yine de Gönder', style: 'destructive', onPress: () => submitForm() }
+        ]
+      );
+      return;
+    }
+    submitForm();
+  };
 
+  const submitForm = async () => {
     setLoading(true);
     // Sorgu ekranını aç — backend /api/transactions içinde MASAK taraması yapar
     setMasakResult({ status: 'querying' });
@@ -553,10 +569,12 @@ const KYCFormScreen = ({ navigation }) => {
     if (tc.length !== 11 || !/^\d{11}$/.test(tc)) {
       lookedUpRef.current = '';
       setLookupState(null);
+      setBlacklisted(false);
       return;
     }
     if (lookedUpRef.current === tc) return;
     lookedUpRef.current = tc;
+    setBlacklisted(false);
     let cancelled = false;
     (async () => {
       setLookupState('loading');
@@ -575,6 +593,13 @@ const KYCFormScreen = ({ navigation }) => {
           return;
         }
         if (!res.ok || !json?.success) { setLookupError(`Sorgu yapılamadı (${res.status})`); setLookupState('error'); return; }
+        if (json.blacklist?.listed) {
+          setBlacklisted(true);
+          Alert.alert(
+            '⛔ Kara Listedeki Müşteri',
+            'Bu müşteri kara listede. Alışveriş yapılmamalı.\n\nYöneticinize danışın.'
+          );
+        }
         if (!json.found) { setLookupState('notfound'); return; }
         const d = json.data || {};
         const keep = (val) => (prev) => (prev && String(prev).trim() ? prev : val);
@@ -629,6 +654,7 @@ const KYCFormScreen = ({ navigation }) => {
     setEmail('');
     setShowIdImages(false);
     setLookupState(null);
+    setBlacklisted(false);
     lookedUpRef.current = '';
   };
 
@@ -641,6 +667,16 @@ const KYCFormScreen = ({ navigation }) => {
       <StatusBar barStyle="dark-content" backgroundColor={palette.headerGradientStart} />
 
       <PanelHeader title="Müşteri Tanı Formu" navigation={navigation} showBack />
+
+      {blacklisted && (
+        <View style={styles.blacklistBanner}>
+          <FontAwesome5 name="ban" size={22} color="#fff" />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={styles.blacklistTitle}>KARA LİSTEDEKİ MÜŞTERİ</Text>
+            <Text style={styles.blacklistText}>Alışveriş yapılmamalı. Yöneticinize danışın.</Text>
+          </View>
+        </View>
+      )}
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -707,6 +743,11 @@ const KYCFormScreen = ({ navigation }) => {
             )}
             {lookupState === 'notfound' && (
               <Text style={styles.lookupInfo}>Kayıtlı müşteri bulunamadı, bilgileri elle doldurun.</Text>
+            )}
+            {blacklisted && (
+              <Text style={[styles.lookupInfo, styles.blacklistInline]}>
+                ⛔ Bu müşteri kara listede — alışveriş yapılmamalı.
+              </Text>
             )}
 
             <View style={styles.fieldRow}>
@@ -1299,6 +1340,28 @@ const makeStyles = (isTablet) => {
     color: '#374151',
     marginBottom: 6,
     marginTop: 8
+  },
+  blacklistBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#b91c1c',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  blacklistTitle: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  blacklistText: {
+    color: '#fee2e2',
+    fontSize: 14,
+    marginTop: 2,
+  },
+  blacklistInline: {
+    color: '#b91c1c',
+    fontWeight: '700',
   },
   lookupInfo: {
     fontSize: fs(12),
